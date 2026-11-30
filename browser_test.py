@@ -13,11 +13,27 @@ with sync_playwright() as p:
    page.locator('#gateconfirm').fill('qa-local-test-only-password')
    page.locator('#gateForm button').click()
    page.locator('main').wait_for(state='visible')
+   page.locator('#focusOnly').click()
+   assert page.locator('#focusOnly').get_attribute('aria-pressed')=='true'
+   assert page.locator('.connections').count()==0
+   page.locator('#focusOnly').click()
+   assert page.locator('.connections').count()==1
+   page.locator('nav [data-tab=diario]').click()
+   page.locator('#decisionform [name=title]').fill('QA decision')
+   page.locator('#decisionform [name=reason]').fill('QA alternatives')
+   page.locator('#decisionform button').click()
+   page.locator('.outcomeform').wait_for()
+   page.locator('.outcomeform textarea').fill('QA outcome')
+   page.locator('.outcomeform button').click()
+   page.wait_for_function("document.querySelector('.outcomeform textarea').value==='QA outcome'")
    for tab in ('hoy','objetivos','evolucion','diario','mentor'):
     page.locator('nav [data-tab="'+tab+'"]').click()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'), (browser_name,width,tab)
     assert page.evaluate("""[...document.querySelectorAll('main input:not([type=hidden]),main select,main textarea')].filter(e=>e.getBoundingClientRect().width>0).every(e=>{let r=e.getBoundingClientRect(),c=e.closest('.card');if(!c)return r.right<=innerWidth+1;let b=c.getBoundingClientRect();return r.left>=b.left-1&&r.right<=b.right+1})"""),(browser_name,width,tab,'form')
    page.locator('nav [data-tab=evolucion]').click()
+   assert page.locator('.calendar-cell').count() in (365,366)
+   date=page.locator('#logform input[type=date]')
+   assert date.evaluate("(e)=>{let r=e.getBoundingClientRect(),b=e.parentElement.getBoundingClientRect();return r.left>=b.left-1&&r.right<=b.right+1}")
    page.locator('#observatory').click()
    page.locator('#analysisResult p').first.wait_for(timeout=90000)
    assert 'sin datos' in page.locator('#analysisResult').inner_text()
