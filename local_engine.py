@@ -1,6 +1,6 @@
 """Pure Python, standard library only. Input and output are JSON-compatible."""
 from datetime import date, timedelta
-from math import isfinite
+from math import isfinite, sqrt
 LABELS={'km':('Carrera','km'),'saving':('Ahorro','€'),'book':('Lectura','libros'),'sleep':('Sueño','h'),'phone':('Móvil','min'),'english':('Inglés','min'),'speech':('Oratoria','min'),'gym':('Gimnasio','sesiones'),'quiet':('Sin estímulos','min'),'ia':('IA','min')}
 DAILY={'sleep','phone'}
 def number(n,limit=1e9):
@@ -33,7 +33,20 @@ def analyze(p):
     for t,(label,unit) in LABELS.items():
         annual=window(t,date(year,1,1),min(end,date(year,12,31))); target=targets.get(t) if year==ty and t not in DAILY else None
         out.append(dict(type=t,label=label,unit=unit,annual=annual,last_7_days=window(t,start,end),previous_7_days=window(t,start-timedelta(days=7),start-timedelta(days=1)),progress_percent=round(100*annual['value']/target,2) if target and annual['value'] is not None else None))
-    return {'metrics':out,'notes':[f'Registros futuros omitidos: {future}. Totales diarios sustituidos: {duplicates}.','Sin registros no significa cero. Las medias usan solo días registrados.']}
+    connections=[]
+    for a,b in [('sleep','km'),('phone','english'),('quiet','speech'),('english','speech')]:
+        def daily_values(t):
+            result={}
+            for d,v in rows[t]:
+                if end-timedelta(days=89)<=d<=end: result[d]=result.get(d,0)+v
+            return result
+        x,y=daily_values(a),daily_values(b); common=sorted(x.keys() & y.keys()); n=len(common); corr=None
+        if n>=14:
+            ax=sum(x[d] for d in common)/n; ay=sum(y[d] for d in common)/n
+            xx=sum((x[d]-ax)**2 for d in common); yy=sum((y[d]-ay)**2 for d in common)
+            if xx and yy: corr=round(max(-1,min(1,sum((x[d]-ax)*(y[d]-ay) for d in common)/sqrt(xx*yy))),2)
+        connections.append({'a':LABELS[a][0],'b':LABELS[b][0],'paired_days':n,'correlation':corr})
+    return {'connections':connections,'metrics':out,'notes':[f'Registros futuros omitidos: {future}. Totales diarios sustituidos: {duplicates}.','Sin registros no significa cero. Las medias usan solo días registrados.']}
 def plan(p):
     today=day(p['as_of']); m=p['milestones']
     if len(m)>500: raise ValueError('Demasiados hitos')
