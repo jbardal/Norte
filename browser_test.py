@@ -1,5 +1,5 @@
 import os
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 URL=os.environ.get('NORTE_URL','http://127.0.0.1:8765/')
 with sync_playwright() as p:
  for browser_name in ('chromium','webkit'):
@@ -25,7 +25,7 @@ with sync_playwright() as p:
    page.locator('.outcomeform').wait_for()
    page.locator('.outcomeform textarea').fill('QA outcome')
    page.locator('.outcomeform button').click()
-   page.wait_for_function("document.querySelector('.outcomeform textarea').value==='QA outcome'")
+   expect(page.locator('.outcomeform textarea')).to_have_value('QA outcome')
    for tab in ('hoy','objetivos','evolucion','diario','mentor'):
     page.locator('nav [data-tab="'+tab+'"]').click()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'), (browser_name,width,tab)
@@ -43,7 +43,7 @@ with sync_playwright() as p:
    page.locator('#gatepass').wait_for()
    page.locator('#gatepass').fill('wrong-password')
    page.locator('#gateForm button').click()
-   page.locator('#gateStatus').get_by_text('Contraseña incorrecta',exact=False).wait_for() if False else page.wait_for_function("document.querySelector('#gateStatus').textContent.includes('incorrecta')")
+   expect(page.locator('#gateStatus')).to_contain_text('Contraseña incorrecta')
    page.locator('#gatepass').fill('qa-local-test-only-password')
    page.locator('#gateForm button').click()
    page.locator('main').wait_for(state='visible')
