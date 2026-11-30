@@ -1,0 +1,4 @@
+'use strict';
+let ready;
+async function init(){importScripts('./runtime/pyodide.js');const py=await loadPyodide({indexURL:new URL('./runtime/',self.location.href).href});const r=await fetch('./local_engine.py');if(!r.ok)throw Error('Motor no disponible');await py.runPythonAsync(await r.text());return py}
+self.onmessage=async({data:{id,op,payload}})=>{try{if(!['analyze','plan'].includes(op))throw Error('Operación inválida');const py=await (ready??=init());py.globals.set('_norte_payload',JSON.stringify(payload));const result=py.runPython('import json\njson.dumps('+op+'(json.loads(_norte_payload)), allow_nan=False)');py.globals.delete('_norte_payload');self.postMessage({id,result:JSON.parse(result)})}catch(e){self.postMessage({id,error:'No se pudo ejecutar Python local.'});}};
