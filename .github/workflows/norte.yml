@@ -34,6 +34,7 @@ jobs:
             test -n "$source"
             cp "$source" dist/runtime/
           done
+          python build_photos.py dist/photos
           touch dist/.nojekyll
       - name: Chromium and WebKit
         run: |
