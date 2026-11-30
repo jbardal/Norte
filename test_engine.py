@@ -14,4 +14,7 @@ class Engine(unittest.TestCase):
  def test_previous_week(self):p=self.base();p['logs']=[dict(type='km',date='2027-01-03',value=7)];self.assertEqual(self.row(p,'km')['previous_7_days']['value'],7)
  def test_coverage(self):p=self.base();p['logs']=[dict(type='km',date='2027-01-10',value=x) for x in (4,8)];self.assertEqual(self.row(p,'km')['last_7_days']['days_recorded'],1)
  def test_plan(self):r=plan(dict(as_of='2027-01-10',has_focus=False,milestones=[dict(index=1,date='2027-01-12',closed=False),dict(index=2,date='2027-01-01',closed=False),dict(index=3,date='2027-01-11',closed=True)]));self.assertEqual(r['next'],[{'index':1,'days':2}]);self.assertEqual(r['overdue'],[2])
+ def test_connections_minimum(self):
+  p=self.base();p['logs']=[dict(type=t,date='2027-01-10',value=1) for t in ('sleep','km')]
+  c=analyze(p)['connections'][0];self.assertEqual(c['paired_days'],1);self.assertIsNone(c['correlation'])
 if __name__=='__main__':unittest.main()
