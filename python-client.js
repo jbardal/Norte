@@ -1,0 +1,4 @@
+'use strict';
+let worker=null,requestId=0;const pending=new Map();
+function stopPython(){worker?.terminate();worker=null;for(const x of pending.values()){clearTimeout(x.timer);x.reject(Error('Motor detenido'))}pending.clear()}
+function pythonLocal(op,payload){return new Promise((resolve,reject)=>{if(!worker){worker=new Worker('./python-worker.js');worker.onmessage=({data})=>{const p=pending.get(data.id);if(!p)return;clearTimeout(p.timer);pending.delete(data.id);data.error?p.reject(Error(data.error)):p.resolve(data.result)};worker.onerror=stopPython;}const id=++requestId;pending.set(id,{resolve,reject,timer:setTimeout(stopPython,90000)});worker.postMessage({id,op,payload})})}

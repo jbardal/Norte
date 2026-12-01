@@ -1,0 +1,62 @@
+name: NORTE quality and Pages
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, 'norte/release-07']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Unit and syntax tests
+        run: |
+          python -m unittest test_engine -v
+          for f in app.js storage.js vault.js gate.js python-client.js python-worker.js sw.js; do node --check "$f"; done
+      - name: Build static site with pinned Python runtime
+        run: |
+          mkdir -p dist/runtime
+          cp index.html app.js storage.js vault.js gate.js python-client.js python-worker.js local_engine.py sw.js manifest.json icon-192.png icon-512.png dist/
+          curl --fail --location --retry 4 --retry-all-errors --retry-delay 2 "https://github.com/pyodide/pyodide/releases/download/0.27.7/pyodide-core-0.27.7.tar.bz2?run=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" -o "$RUNNER_TEMP/pyodide.tar.bz2"
+          mkdir -p "$RUNNER_TEMP/pyodide"
+          tar -xjf "$RUNNER_TEMP/pyodide.tar.bz2" -C "$RUNNER_TEMP/pyodide"
+          for f in pyodide.js pyodide.asm.js pyodide.asm.wasm python_stdlib.zip pyodide-lock.json; do
+            source=$(find "$RUNNER_TEMP/pyodide" -type f -name "$f" -print -quit)
+            test -n "$source"
+            cp "$source" dist/runtime/
+          done
+          python build_photos.py dist/photos
+          touch dist/.nojekyll
+      - name: Chromium and WebKit
+        run: |
+          python -m pip install 'playwright==1.51.0'
+          python -m playwright install --with-deps chromium webkit
+          python -m http.server 8765 --bind 127.0.0.1 --directory dist > "$RUNNER_TEMP/norte-server.log" 2>&1 &
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
+          python browser_test.py
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: dist
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: validate
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
