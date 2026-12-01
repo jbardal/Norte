@@ -30,6 +30,21 @@ with sync_playwright() as p:
     page.locator('nav [data-tab="'+tab+'"]').click()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'), (browser_name,width,tab)
     assert page.evaluate("""[...document.querySelectorAll('main input:not([type=hidden]),main select,main textarea')].filter(e=>e.getBoundingClientRect().width>0).every(e=>{let r=e.getBoundingClientRect(),c=e.closest('.card');if(!c)return r.right<=innerWidth+1;let b=c.getBoundingClientRect();return r.left>=b.left-1&&r.right<=b.right+1})"""),(browser_name,width,tab,'form')
+   page.locator('nav [data-tab=objetivos]').click()
+   selector=page.locator('#goalCategory')
+   expect(selector).to_be_visible()
+   expect(selector).to_have_value('Todos')
+   assert selector.evaluate("e=>{const r=e.getBoundingClientRect();return r.width>0&&r.left>=0&&r.right<=innerWidth+1&&r.height>=44}")
+   total=page.locator('.goalcard').count()
+   for category in selector.locator('option').evaluate_all("opts=>opts.map(o=>o.value).filter(v=>v!=='Todos')"):
+    selector.select_option(category)
+    expect(selector).to_have_value(category)
+    cards=page.locator('.goalcard')
+    assert cards.count()>0
+    assert all(c.strip().casefold()==category.casefold() for c in cards.locator('.goalmeta .eyebrow').all_text_contents())
+    expect(page.locator('.goal-count')).to_have_text(f'{cards.count()} objetivos')
+   selector.select_option('Todos')
+   assert page.locator('.goalcard').count()==total
    page.locator('nav [data-tab=evolucion]').click()
    assert page.locator('.calendar-cell').count() in (365,366)
    date=page.locator('#logform input[type=date]')
