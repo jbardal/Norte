@@ -54,6 +54,13 @@ with sync_playwright() as p:
    assert 'sin datos' in page.locator('#analysisResult').inner_text()
    assert page.evaluate("!localStorage.getItem('norte.v1') && !!localStorage.getItem('norte.secure.v1')")
    page.locator('header [data-tab=ajustes]').click()
+   expect(page.locator('#reminderform')).to_be_visible()
+   page.locator('#dailytime').fill('20:15')
+   with page.expect_download() as downloaded:
+    page.locator('#reminderform button').click()
+   data=downloaded.value.path().read_text()
+   assert 'RRULE:FREQ=DAILY' in data and 'RRULE:FREQ=MONTHLY;BYMONTHDAY=1' in data
+   assert 'T201500' in data and data.count('BEGIN:VALARM')==2
    page.locator('#lock').click()
    page.locator('#gatepass').wait_for()
    page.locator('#gatepass').fill('wrong-password')
