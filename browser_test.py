@@ -1,5 +1,5 @@
 """Recorrido completo con datos ficticios."""
-import base64, hashlib, json, os, re, sys
+import base64, hashlib, json, os, re, struct, sys, zlib
 from datetime import date, timedelta
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -66,7 +66,7 @@ def lock(page):
 
 def layout(page, where):
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'), where
-    unnamed = page.evaluate("[...document.querySelectorAll('main input,main select,main textarea,#sheet input,#sheet select,#sheet textarea')].filter(e=>!e.labels.length&&!e.getAttribute('aria-label')).map(e=>e.outerHTML)")
+    unnamed = page.evaluate("[...document.querySelectorAll('main input:not([type=hidden]),main select,main textarea,#sheet input,#sheet select,#sheet textarea')].filter(e=>e.type!=='hidden'&&!e.labels.length&&!e.getAttribute('aria-label')).map(e=>e.outerHTML)")
     assert not unnamed, (where, unnamed)
     small = page.evaluate("[...document.querySelectorAll('main button,nav button,#sheet button')].filter(e=>e.offsetWidth&&(e.offsetHeight<42||e.offsetWidth<40)).map(e=>e.outerHTML.slice(0,120))")
     assert not small, (where, small)
@@ -167,6 +167,15 @@ def training(browser):
     context.close()
 
 
+def barcode(code):
+    """PNG con un EAN-13 dibujado, sin dependencias."""
+    left = '0001101 0011001 0010011 0111101 0100011 0110001 0101111 0111011 0110111 0001011'.split(); order = 'LLLLLL LLGLGG LLGGLG LLGGGL LGLLGG LGGLLG LGGGLL LGLGLG LGLGGL LGGLGL'.split()[int(code[0])]
+    flip = lambda s: s.translate(str.maketrans('01', '10')); bits = '101' + ''.join(left[int(d)] if p == 'L' else flip(left[int(d)])[::-1] for d, p in zip(code[1:7], order)) + '01010' + ''.join(flip(left[int(d)]) for d in code[7:]) + '101'
+    row = bytes([0]) + b'\xff' * 40 + b''.join((b'\x14' if b == '1' else b'\xff') * 4 for b in bits) + b'\xff' * 40
+    chunk = lambda k, d: struct.pack('>I', len(d)) + k + d + struct.pack('>I', zlib.crc32(k + d)); width = len(row) - 1
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', width, 200, 8, 0, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(row * 200)) + chunk(b'IEND', b'')
+
+
 def grow(browser):
     """Plan, libros con portada, ahorro y consejos."""
     context = browser.new_context(viewport=dict(width=390, height=844)); page = context.new_page(); errors = []; asked = []
@@ -178,17 +187,26 @@ def grow(browser):
         asked.append(route.request.url)
         if 'search.json' in route.request.url:
             return route.fulfill(headers=head, content_type='application/json', body=json.dumps(dict(docs=[dict(key='/works/OL1W', title='QA', author_name=['QA <b>autor'], cover_i=5), dict(title='sin portada')])))
+        if '/api/books' in route.request.url:
+            return route.fulfill(headers=head, content_type='application/json', body=json.dumps({'ISBN:9788490663196': dict(title='QA PATRIA', authors=[dict(name='QA autora')])} if '9788490663196' in route.request.url else {}))
         if 'editions.json' in route.request.url:
             return route.fulfill(headers=head, content_type='application/json', body=json.dumps(dict(entries=[dict(title='QA es', covers=[7], languages=[dict(key='/languages/spa')]), dict(title='QA en', covers=[8], languages=[dict(key='/languages/eng')])])))
         route.fulfill(headers=head, content_type='image/png', body=png)
     context.route(re.compile(r'https://(covers\.)?openlibrary\.org/'), library)
     enter(page, OLD); import_setup(page); go(page, 'crecer'); layout(page, 'libros vacío')
+    # Escáner: sin cámara, con foto del código y escribiendo el ISBN
+    page.locator('header [data-act=scan]').click(); expect(page.locator('#scaninfo')).to_contain_text('No puedo usar la cámara'); layout(page, 'escáner'); page.locator('#isbn').fill('123'); page.locator('#isbnform button').click(); expect(page.locator('#isbnform .error')).to_contain_text('13 cifras')
+    page.locator('#scanFile').set_input_files([dict(name='c.png', mimeType='image/png', buffer=barcode('9788490663196'))]); expect(page.locator('#btitle')).to_have_value('Qa patria'); expect(page.locator('#coverbox img')).to_have_count(1); layout(page, 'libro escaneado')
+    page.locator('#bstatus').select_option('leido'); page.locator('#byear').select_option('2019'); page.locator('[data-act=bookNext]').click(); wait(page, "s.books[0]?.year===2019 && s.books[0].isbn==='9788490663196' && !!$('#isbn') && storeOK"); expect(page.locator('#scaninfo')).to_contain_text('No puedo')
+    page.locator('#isbn').fill('978-84-9066-319-6'); page.locator('#isbnform button').click(); expect(page.locator('#coverinfo')).to_contain_text('ya estaba'); page.locator('#sheet [data-act=closeSheet]').first.click()
+    page.locator('header [data-act=scan]').click(); page.locator('#isbn').fill('9780306406157'); page.locator('#isbnform button').click(); expect(page.locator('#coverinfo')).to_contain_text('no tiene este libro'); page.locator('#sheet [data-act=closeSheet]').first.click()
+    expect(page.locator('main')).to_contain_text('Leídos en 2019'); layout(page, 'leído en 2019'); page.evaluate("s.books=[];render()"); asked.clear()
     # Libro con portada buscada, terminado y contado en la meta
     page.locator('header [data-act=book]').click(); layout(page, 'libro'); page.locator('[data-act=coverSearch]').click(); expect(page.locator('#coverinfo')).to_contain_text('título')
     page.locator('#btitle').fill('QA libro <i>'); page.locator('[data-act=coverSearch]').click(); expect(page.locator('#coverlist button')).to_have_count(2); page.locator('#coverlist button').first.click(); expect(page.locator('#bauthor')).to_have_value('QA <b>autor'); expect(page.locator('#coverbox img')).to_have_count(1)
     page.locator('#bookform button.primary').click(); wait(page, "s.books[0]?.cover?.startsWith('data:image/jpeg') && storeOK"); assert len(asked) == 4 and not any('/id/8-' in u for u in asked), asked
     expect(page.locator('.reading')).to_contain_text('QA libro <i>'); wait(page, "$('.reading img').complete && $('.reading img').naturalWidth===150"); layout(page, 'leyendo')
-    page.locator('.reading input[type=range]').fill('45'); wait(page, 's.books[0].progress===45 && storeOK'); page.locator('[data-act=bookDone]').click(); page.locator('#brating').select_option('4'); page.locator('#bookform button.primary').click(); wait(page, "s.books[0].status==='leido' && s.books[0].end===day() && s.books[0].cover && total('book',day().slice(0,4))===1"); expect(page.locator('.shelf')).to_contain_text('★★★★'); layout(page, 'estantería')
+    page.locator('.reading input[type=range]').fill('45'); wait(page, 's.books[0].progress===45 && storeOK'); page.locator('[data-act=bookDone]').click(); page.locator('#brating').select_option('4'); page.locator('#bookform button.primary').click(); wait(page, "s.books[0].status==='leido' && s.books[0].end===day() && s.books[0].year===Number(day().slice(0,4)) && s.books[0].cover && total('book',day().slice(0,4))===1"); expect(page.locator('.shelf')).to_contain_text('★★★★'); layout(page, 'estantería')
     page.locator('#coverFile').evaluate('0'); page.locator('header [data-act=book]').click(); page.locator('#btitle').fill('QA foto'); page.locator('#coverFile').set_input_files([dict(name='f.png', mimeType='image/png', buffer=png)]); expect(page.locator('#coverinfo')).to_contain_text('Portada lista'); page.locator('#bookform button.primary').click(); wait(page, 's.books.length===2 && !!s.books[1].cover')
     page.locator('.reading .bare').click(); page.locator('[data-act=bookRemove]').click(); wait(page, 's.books.length===1'); page.locator('#toast button').click(); wait(page, 's.books.length===2')
     # Ahorro: aportar, retirar, saldo inicial y simulador
@@ -208,6 +226,8 @@ def grow(browser):
     page.evaluate("s.races.push({id:'p',name:'QA pasada',km:21.0975,date:Training.addDays(day(),-10),result:5034});0"); go(page, 'entreno')
     page.evaluate("s.activities=Array.from({length:24},(_,i)=>({id:'q'+i,date:Training.addDays(day(),-2*i-1),sport:'run',km:10,sec:3000}));trainView='plan';render()"); expect(page.locator('main')).to_contain_text('Carreras terminadas'); page.locator('[data-act=planSetup]').click(); assert int(page.locator('#plankm').input_value()) >= 30; page.locator('#plandays').select_option('6'); layout(page, 'crear plan'); page.locator('#planform button.primary').click()
     expect(page.locator('.session')).to_have_count(14); expect(page.locator('main')).to_contain_text('opcional'); expect(page.locator('main')).to_contain_text('Sin datos de hoy' if False else 'Hoy'); layout(page, 'plan')
+    page.locator('.session').nth(1).click(); layout(page, 'sesión'); page.locator('#skind').select_option('bike'); page.locator('#smin').fill('75'); page.locator('#sessionform button.primary').click(); wait(page, "Object.values(s.plan.custom)[0].min===75 && storeOK"); expect(page.locator('.session').nth(1)).to_contain_text('75 min'); expect(page.locator('.session').nth(1)).to_contain_text('tu cambio')
+    page.locator('.session').nth(1).click(); page.locator('[data-act=sessionReset]').click(); wait(page, "Object.keys(s.plan.custom).length===0")
     for d in page.locator('details.more summary').all():
         d.click()
     expect(page.locator('main')).to_contain_text('3:55'); layout(page, 'plan abierto')

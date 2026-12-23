@@ -34,7 +34,7 @@ const runs=()=>[...s.activities.filter(a=>a.sport==='run'),...s.logs.filter(l=>l
 function series(type){
   if(type==='km')return runs().map(r=>({id:r.id,date:r.date,value:r.km}));
   const logs=s.logs.filter(l=>l.type===type);
-  if(type==='book')return [...logs,...s.books.filter(b=>b.status==='leido'&&b.end).map(b=>({id:b.id,date:b.end,value:1}))];
+  if(type==='book')return [...logs,...s.books.filter(b=>b.status==='leido'&&(b.end||b.year)).map(b=>({id:b.id,date:b.end||b.year+'-01-01',value:1}))];
   return type==='gym'?[...logs,...s.activities.filter(a=>a.sport==='gym').map(a=>({id:a.id,date:a.date,value:1}))]:logs;
 }
 const inYear=(type,y)=>series(type).filter(x=>x.date.startsWith(y)&&x.date<=day());
@@ -175,7 +175,7 @@ function viewSettings(){return heading('Ajustes','',`<button data-tab="hoy">List
   <section class="block"><h2>Entrenamientos</h2><p class="soft" style="margin-top:6px">Importa FIT, TCX, GPX o el activities.csv de Strava. Puedes repetir la importación: los duplicados se descartan.</p><div class="actions"><button data-act="importTraining">Importar archivos</button></div></section>
   <section class="block"><h2>COROS</h2>${s.coros?.access?`<p class="soft" style="margin-top:6px">Conectado. Tienes ${plural(s.activities.filter(a=>a.source==='coros').length,'entrenamiento','entrenamientos')}, ${plural(s.logs.filter(l=>/^coros/.test(l.id)).length,'noche','noches')} y ${plural(Object.keys(s.coros.days||{}).length,'día','días')} con medidas. Se actualiza al abrir NORTE si ha pasado más de una hora.</p><div class="actions"><button data-act="corosReport">Informe técnico</button><button class="danger" data-act="corosOff">Desconectar</button></div>`:`<p class="soft" style="margin-top:6px">Recibe tus entrenamientos, sueño y recuperación sin importar archivos.</p><div class="actions"><button data-act="corosInfo">Conectar COROS</button></div>`}</section>
   <section class="block"><h2>Avisos en el calendario</h2><p class="soft" style="margin-top:6px">Descarga dos avisos que se repiten y ábrelos con Calendario.</p><form id="reminderform"><div class="two"><div><label for="dailytime">Cada día</label><input id="dailytime" name="dailytime" type="time" value="20:00" required></div><div><label for="monthlytime">Día 1 de cada mes</label><input id="monthlytime" name="monthlytime" type="time" value="19:00" required></div></div><p class="error" role="status"></p><button>Descargar avisos</button></form></section>
-  <p class="soft" style="margin-top:36px">NORTE 1.5. Sin rastreadores ni servidores propios. Solo se conecta con COROS si tú lo activas y con Open Library al buscar una portada. Fotos de dominio público o CC0 de Wikimedia Commons, la mayoría de parques nacionales de Estados Unidos. Letra Alegreya, de Huerta Tipográfica, con licencia OFL.</p>`}
+  <p class="soft" style="margin-top:36px">NORTE 1.6. Sin rastreadores ni servidores propios. Solo se conecta con COROS si tú lo activas y con Open Library al buscar un libro. Fotos de dominio público o CC0 de Wikimedia Commons, la mayoría de parques nacionales de Estados Unidos. Letra Alegreya, de Huerta Tipográfica, con licencia OFL.</p>`}
 function backupDue(){if(!s.logs.length&&!s.journal.length&&!s.activities.length&&!Object.keys(s.goals).length)return false;return !s.lastExport||daysTo(s.lastExport)<-30}
 
 const VIEWS={hoy:viewToday,objetivos:viewGoals,entreno:viewTraining,progreso:viewProgress,crecer:viewGrow,diario:viewDiary,ajustes:viewSettings};

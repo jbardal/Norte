@@ -13,11 +13,11 @@ function validateNew(x){
   list('habitList',i=>text(i.text)&&optional(i.archived,v=>typeof v==='boolean'));
   list('milestones',i=>text(i.title)&&validDate(i.date));
   list('races',i=>text(i.name)&&range(.1,1000)(i.km)&&(i.date===''||validDate(i.date))&&['sec','dream','result'].every(k=>optional(i[k],range(1,864000))));
-  list('books',i=>text(i.title)&&['leyendo','quiero','leido','dejado'].includes(i.status)&&['start','end'].every(k=>optional(i[k],v=>v===''||validDate(v)))&&optional(i.rating,range(1,5))&&optional(i.progress,range(0,100))&&['author','note'].every(k=>optional(i[k],text))&&optional(i.cover,v=>text(v)&&v.length<80000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v)));
+  list('books',i=>text(i.title)&&['leyendo','quiero','leido','dejado'].includes(i.status)&&['start','end'].every(k=>optional(i[k],v=>v===''||validDate(v)))&&optional(i.rating,range(1,5))&&optional(i.progress,range(0,100))&&optional(i.year,range(1900,2200))&&optional(i.isbn,v=>/^(97[89]\d{10})?$/.test(v))&&['author','note'].every(k=>optional(i[k],text))&&optional(i.cover,v=>text(v)&&v.length<80000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v)));
   if(x.quotes!==undefined&&!(Array.isArray(x.quotes)&&x.quotes.every(text)))throw Error('Citas inválidas');
   if(x.mood!==undefined&&!(record(x.mood)&&Object.entries(x.mood).every(([d,m])=>validDate(d)&&record(m)&&['mood','energy'].every(k=>optional(m[k],range(1,10))))))throw Error('Balance inválido');
   if(!optional(x.savingStart,range(-1e9,1e9)))throw Error('Ahorro inválido');
-  if(x.plan!==undefined&&!(record(x.plan)&&[5,6].includes(x.plan.days)&&range(5,250)(x.plan.km)&&validDate(x.plan.start)))throw Error('Plan inválido');
+  if(x.plan!==undefined&&!(record(x.plan)&&[5,6].includes(x.plan.days)&&range(5,250)(x.plan.km)&&validDate(x.plan.start)&&optional(x.plan.custom,c=>record(c)&&Object.entries(c).every(([d,v])=>validDate(d)&&record(v)&&['easy','hard','long','bike','gym','rest'].includes(v.kind)&&text(v.title)&&optional(v.text,text)&&optional(v.km,range(0,200))&&optional(v.min,range(0,1440))))))throw Error('Plan inválido');
   list('activities',i=>validDate(i.date)&&SPORT_IDS.includes(i.sport)&&range(0,2000)(i.km)&&range(0,864000)(i.sec)&&optional(i.elev,range(0,20000))&&optional(i.hr,range(30,250))&&optional(i.effort,range(1,10))&&['name','note','source','start'].every(k=>optional(i[k],text)));
 }
 const KEY='norte.v1', VKEY='norte.secure.v1';let s=blankState(),storeOK=true,storageReadError=false,unreadableBackup=null;

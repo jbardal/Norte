@@ -90,15 +90,16 @@ function trainForm(list,t){
   const cl=Object.entries(days).filter(([d,v])=>v.st&&v.lt&&d>Training.addDays(t,-90)).map(([date,v])=>({date,...v})).sort((a,b)=>a.date.localeCompare(b.date)),fromCoros=cl.length>=7,ld=fromCoros?cl:list.length>=6?Insights.load(list,t):[];
   if(ld.length){const u=fromCoros?'':' km',by=new Map(ld.map(x=>[x.date,x])),tip=d=>{const x=by.get(d);return `${nice(d)}: reciente ${fmt(x.st,0)}${u}, habitual ${fmt(x.lt,0)}${u}`};
     out+=Charts.card('Carga',`${fromCoros?'Medida por COROS.':'En kilómetros por semana.'} Cuando la reciente se dispara sobre la habitual, estás apretando más de lo acostumbrado.`,tip(ld.at(-1).date),Charts.time({series:[{color:'s2',points:ld.map(x=>[x.date,x.lt])},{color:'s1',points:ld.map(x=>[x.date,x.st])}],zero:true,format:x=>fmt(x,0),tip,label:`Carga reciente ${fmt(ld.at(-1).st,0)} y habitual ${fmt(ld.at(-1).lt,0)}`}),[['Día','Reciente','Habitual'],ld.slice(-28).reverse().map(x=>[nice(x.date),fmt(x.st,0),fmt(x.lt,0)])],Charts.legend([['s1','Reciente'],['s2','Habitual']]))}
-  out+=single(days,'vo2','VO₂ máx.','Estimación del reloj.','',t);
+  out+=single(days,'level','Nivel de carrera','Puntuación de COROS.','',t)+single(days,'tpace','Ritmo umbral','El que podrías sostener cerca de una hora. Arriba, más rápido.',' /km',t,null,Infinity,true)+single(days,'vo2','VO₂ máx.','Estimación del reloj.','',t);
   const facts=bodyFacts(b,['level','tpace','thr','p10','p21','p42','load','ratio']);
   return out+(facts?`<section class="chart"><h3>Tu nivel, según COROS</h3>${facts}</section>`:'')}
 
 /** Una medida diaria: línea de 90 días si hay al menos cinco valores. */
-function single(days,key,title,sub,unit,t,band,cap){
+function single(days,key,title,sub,unit,t,band,cap,time){
+  const show=x=>time?Training.fmtTime(x):fmt(x);
   const l=Insights.daily(days,key).filter(x=>x.date>Training.addDays(t,-90)).sort((a,b)=>a.date.localeCompare(b.date));if(l.length<5)return '';
-  const by=new Map(l.map(x=>[x.date,x.value])),tip=d=>`${nice(d)}: ${fmt(by.get(d))}${unit}`,m=Insights.mean(l.map(x=>x.value));
-  return Charts.card(title,`${sub} Media: ${fmt(m)}${unit}.`,tip(l.at(-1).date),Charts.time({series:[{color:'pale',line:false,dots:true,r:()=>3,points:l.map(x=>[x.date,x.value])},{color:'s1',quiet:true,points:l.map(x=>[x.date,Insights.mean(Insights.within(l,x.date,7).map(y=>y.value))])}],band,cap,format:x=>fmt(x),tip,label:`${title}: último valor ${fmt(l.at(-1).value)}${unit}, media ${fmt(m)}${unit}`}),[['Día',title],l.slice().reverse().map(x=>[nice(x.date),fmt(x.value)+unit])],Charts.legend([['pale round','Cada día'],['s1','Media de 7 días']]))}
+  const by=new Map(l.map(x=>[x.date,x.value])),tip=d=>`${nice(d)}: ${show(by.get(d))}${unit}`,m=Insights.mean(l.map(x=>x.value));
+  return Charts.card(title,`${sub} Media: ${show(m)}${unit}.`,tip(l.at(-1).date),Charts.time({series:[{color:'pale',line:false,dots:true,r:()=>3,points:l.map(x=>[x.date,x.value])},{color:'s1',quiet:true,points:l.map(x=>[x.date,Insights.mean(Insights.within(l,x.date,7).map(y=>y.value))])}],band,cap,time:!!time,flip:!!time,format:x=>show(x),tip,label:`${title}: último valor ${show(l.at(-1).value)}${unit}, media ${show(m)}${unit}`}),[['Día',title],l.slice().reverse().map(x=>[nice(x.date),show(x.value)+unit])],Charts.legend([['pale round','Cada día'],['s1','Media de 7 días']]))}
 
 function trainBody(t){
   const c=s.coros||{},b=c.body||{},days=c.days||{},sl=new Map(sleepLogs().map(x=>[x.date,x.value])),nights=Array.from({length:14},(_,i)=>Training.addDays(t,i-13)),got=nights.filter(d=>sl.has(d));let out='';

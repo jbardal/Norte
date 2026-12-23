@@ -3,7 +3,7 @@
 const Coros=(()=>{
   const GATE='https://mcp.coros.com',HOSTS=['https://mcpeu.coros.com','https://mcpus.coros.com'],PENDING='norte.coros.pending',SCOPE='openid offline_access mcp.tools';
   const T=typeof module!=='undefined'?require('./training.js'):Training;
-  const READER=3;let arriving=null,busy=null,samples=[];
+  const READER=4;let arriving=null,busy=null,samples=[];
 
   // --- Lectura de respuestas (texto en inglés, según la guía oficial) ---
   const CODES={104:'hike',105:'hike',900:'hike',400:'gym',401:'gym',402:'gym'};
@@ -32,12 +32,14 @@ const Coros=(()=>{
   /** COROS envía el texto como una cadena JSON: entre comillas y con «\\n» en lugar de saltos de línea. */
   function plain(text){for(let i=0;i<2&&/^\s*"/.test(text);i++){try{const v=JSON.parse(text);if(typeof v!=='string')break;text=v}catch{break}}return text.replace(/\r\n?/g,'\n')}
   /** Trozos de texto encabezados por una fecha: [[fecha, texto]]. */
-  function byDate(text){const out=[];for(const line of text.split('\n')){const d=line.match(/^\W*(?:Date:?\s*)?(20\d\d-\d\d-\d\d)\b(?!\s+\d\d:\d\d)/);if(d)out.push([d[1],line.slice(d[0].length)]);else if(out.length)out.at(-1)[1]+='\n'+line}return out}
+  function byDate(text){const out=[];for(const line of text.split('\n')){const c=line.match(/^\s*-+\s*(20\d\d)(\d\d)(\d\d)\s*-+\s*$/);if(c){out.push([c.slice(1).join('-'),'']);continue}const d=line.match(/^\W*(?:Date:?\s*)?(20\d\d-\d\d-\d\d)\b(?!\s+\d\d:\d\d)/);if(d)out.push([d[1],line.slice(d[0].length)]);else if(out.length)out.at(-1)[1]+='\n'+line}return out}
   function parseSleep(text){
     return byDate(text).flatMap(([date,t])=>{const v=field(t,'Daily Sleep')||field(t,'Main Sleep')||field(t,'Total Sleep'),h=v?seconds(v)/3600:0,score=Number(field(t,'Sleep Score')?.match(/\d+/)?.[0]);return h>0&&h<=24?[{date,hours:Math.round(h*100)/100,...(score>0&&score<=100?{score}:{})}]:[]});
   }
+  /** Tras las medias diarias vienen cientos de lecturas sueltas de la noche: no son la media. */
+  const averages=text=>text.split(/^.*HRV Time Series.*$/im)[0];
   function parseHrv(text){
-    const days=byDate(text).flatMap(([date,t])=>{const n=Number((t.match(/HRV[^\d\n]*?(\d+(?:\.\d+)?)/i)||t.match(/(\d+(?:\.\d+)?)\s*ms\b/i))?.[1]);return n>0&&n<400?[{date,hrv:Math.round(n)}]:[]}).sort((a,b)=>b.date.localeCompare(a.date));
+    const days=byDate(averages(text)).flatMap(([date,t])=>{const n=Number((t.match(/HRV[^\d\n]*?(\d+(?:\.\d+)?)/i)||t.match(/(\d+(?:\.\d+)?)\s*ms\b/i))?.[1]);return n>0&&n<400?[{date,hrv:Math.round(n)}]:[]}).sort((a,b)=>b.date.localeCompare(a.date));
     return days[0]||null;
   }
   const FACTS=[['recovery','Recuperación','(?:Current )?Recovery(?: Percentage| Status| Rate)?',/\d+(?:\.\d+)?\s*%/],['full','Recuperación completa','(?:Estimated )?(?:Time to )?Full Recovery(?: Time)?|Estimated Time to Full Recovery',/\d.*/],['vo2','VO₂ máx.','(?:Running )?VO.? ?max',/\d+(?:\.\d+)?/],['level','Nivel de carrera','Running (?:Level|Performance|Fitness)',/\d+(?:\.\d+)?/],['tpace','Ritmo umbral','(?:Lactate )?Threshold Pace',/\d+[:'′]\d\d/],['thr','Pulso umbral','(?:Lactate )?Threshold (?:Heart Rate|HR)',/\d+/],['p10','Previsión 10 km','10 ?K(?:m)?(?: Prediction)?',/\d+:[\d:]+/],['p21','Previsión media','Half[- ]Marathon(?: Prediction)?',/\d+:[\d:]+/],['p42','Previsión maratón','(?:Full )?Marathon(?: Prediction)?',/\d+:[\d:]+/],['load','Carga reciente','Load Assessment',/.+/],['ratio','Relación de carga','(?:Training )?Load Ratio',/\d+(?:\.\d+)?\s*%?/]];
@@ -46,7 +48,7 @@ const Coros=(()=>{
     load:[['st','Short-Term Load'],['lt','Long-Term Load']],
     recovery:[['rec','(?:Average |Daily )?Recovery(?: Percentage| Rate)?']],
     fitness:[['vo2','(?:Running )?VO.? ?max']],
-    heartRate:[['rhr','Resting (?:Heart Rate|HR)']],
+    heartRate:[['rhr','(?:(?:Test|Average|Avg\\.?) )?(?:RHR|Resting (?:Heart Rate|HR))']],
     stress:[['stress','(?:(?:Daily )?(?:Average|Avg\\.?) )?Stress(?: Level)?']],
     steps:[['steps','(?:Total |Daily )?Steps?(?: Count)?']],
     sleep:[['score','Sleep Score'],['deep','Deep Sleep(?: Ratio)?'],['rem','REM(?: Sleep)?(?: Ratio)?'],['light','Light Sleep(?: Ratio)?'],['awake','Awake Time']],
@@ -56,7 +58,8 @@ const Coros=(()=>{
     const out={},put=(d,k,v)=>{if(Number.isFinite(v)&&v>0)(out[d]??={})[k]=v},number=v=>amount(v?.match(/\d[\d.,]*/)?.[0].replace(/[.,]$/,'')||'x');
     const cells=l=>l.replace(/^\s*\||\|\s*$/g,'').split('|').map(x=>x.trim()),lines=text.split('\n'),h=lines.findIndex(l=>/\|/.test(l)&&/^date/i.test(cells(l)[0]));
     if(h>=0){const names=cells(lines[h]);for(const l of lines.slice(h+1)){const c=cells(l),d=c[0]?.match(/^20\d\d-\d\d-\d\d/)?.[0];if(d)for(const [k,re] of DAILY[kind]){const i=names.findIndex(x=>new RegExp('^(?:'+re+')\\b','i').test(x));if(i>0)put(d,k,number(c[i]))}}return out}
-    for(const [d,t] of byDate(text)){
+    for(const [d,t] of byDate(kind==='hrv'?averages(text):text)){
+      if(kind==='fitness'){const n=re=>Number(t.match(re)?.[1]),p=t.match(/threshold pace (\d+):(\d\d)/i);put(d,'vo2',n(/VO.? ?max (\d+(?:\.\d+)?)/i));put(d,'level',n(/running level (\d+(?:\.\d+)?)/i));put(d,'st',n(/load \d+-day (\d+(?:\.\d+)?)/i));put(d,'lt',n(/load \d+-week (\d+(?:\.\d+)?)/i));if(p)put(d,'tpace',Number(p[1])*60+Number(p[2]))}
       for(const [k,re] of DAILY[kind])put(d,k,number(field(t,re)));
       if(kind==='recovery'&&!out[d])put(d,'rec',number(t.match(/\d+(?:\.\d+)?\s*%/)?.[0]));
       if(kind==='hrv'){put(d,'hrv',parseHrv(d+'\n'+t)?.hrv);const r=t.match(/(?:range|baseline)[^\d\n]*(\d+)\s*(?:ms)?\s*[-–~]\s*(\d+)/i);if(r){put(d,'hlo',Number(r[1]));put(d,'hhi',Number(r[2]))}}
@@ -140,9 +143,9 @@ const Coros=(()=>{
     const texts=await pool(spans,([startDate,endDate])=>call('querySportRecords',{startDate,endDate,limit:100}));alive();
     const parsed=texts.map(parseRecords),hidden=new Set(c.hidden||[]),known=new Set(s.activities.map(a=>a.id));
     const fresh=parsed.flatMap(p=>p.items).filter(x=>!known.has(x.a.id)&&!hidden.has(x.a.id)),skipped=parsed.reduce((n,p)=>n+p.skipped,0),odd=!parsed.some(p=>p.items.length)&&texts.some(t=>/\([1-9]\d* records?\)|labelId/i.test(t));
-    // El listado no trae pulso ni desnivel: se piden para las carreras recientes.
+    // El listado no trae el desnivel, y a veces tampoco el pulso: se piden para las carreras recientes.
     const recent=T.addDays(today,-100),stored=new Map(s.activities.map(a=>[a.id,a])),blank=parsed.flatMap(p=>p.items).filter(x=>!hidden.has(x.a.id)).map(x=>({...x,a:stored.get(x.a.id)||x.a}));
-    await pool(blank.filter(x=>x.a.sport==='run'&&!x.a.hr&&x.id&&x.code&&x.a.date>=recent).sort((a,b)=>b.a.date.localeCompare(a.a.date)).slice(0,45),async x=>{try{const m=parseMetrics(await call('queryActivitySummary',{labelId:x.id,sportType:x.code}));if(m.hr>=30&&m.hr<=250)x.a.hr=Math.round(m.hr);if(m.elev>0&&m.elev<20000)x.a.elev=Math.round(m.elev)}catch{/* Se guarda sin esos datos. */}});
+    await pool(blank.filter(x=>x.a.sport==='run'&&(!x.a.hr||!x.a.detail)&&x.id&&x.code&&x.a.date>=recent).sort((a,b)=>b.a.date.localeCompare(a.a.date)).slice(0,40),async x=>{try{const m=parseMetrics(await call('queryActivitySummary',{labelId:x.id,sportType:x.code}));x.a.detail=true;if(m.hr>=30&&m.hr<=250)x.a.hr=Math.round(m.hr);if(m.elev>0&&m.elev<20000)x.a.elev=Math.round(m.elev)}catch{/* Se guarda sin esos datos. */}});
     const soft=async(name,args,read)=>{try{return read(await call(name,args))}catch{return null}};
     const age=c.last?Math.min(90,Math.ceil((Date.now()-Date.parse(c.last))/86400000)):90,sleepFrom=T.addDays(today,-Math.min(27,age+3));
     const back=Math.min(90,age+6),since=n=>({startDate:compact(T.addDays(today,-n)),endDate:compact(today)}),DAYS=[['queryEvoLab',{section:'trainingLoad',days:c.last?Math.max(7,Math.min(42,age+3)):42},'load'],['queryEvoLab',{section:'recovery',...since(back)},'recovery'],['queryEvoLab',{section:'overview',...since(back)},'fitness'],['queryDailyHealthData',{metrics:'heartRate',...since(back)},'heartRate'],['queryDailyHealthData',{metrics:'stress',...since(back)},'stress'],['queryDailyHealthData',{metrics:'steps',...since(back)},'steps']];

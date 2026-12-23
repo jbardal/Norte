@@ -115,3 +115,30 @@ test('plan: ritmos, fases y volumen razonables',()=>{
 });
 test('consejos completos y sin repetir',()=>{const {SPEAKING,ENGLISH,TOPICS}=require('./tips.js');assert.ok(SPEAKING.every(x=>x.length===3)&&ENGLISH.every(x=>x.length===5));for(const l of [SPEAKING,ENGLISH])assert.equal(new Set(l.map(x=>x[0])).size,20);assert.equal(TOPICS.length,11)});
 test('ritmo objetivo: nunca más lento de lo necesario',()=>{assert.equal(T.goalPace(4800,21.0975),'3:47 /km');assert.equal(T.goalPace(10127,42.195),'4:00 /km');assert.equal(T.goalPace(5063,21.0975),'4:00 /km')});
+test('COROS: formato real de cada consulta',()=>{
+  const C=require('./coros.js');
+  const [a,b]=C.parseRecords('Sport Records — 2026-11-20 to 2026-12-17 (2 records)\n========================\n\n1. Outdoor Run — 2026-12-13\n   Location: 3. Lugar\n   Start Coordinates: 42.590000, -5.570000\n   Time Window: startTimestamp=1797152400 | endTimestamp=1797157434\n   Duration: 1:23:54 | Distance: 21.10 km\n   Average Pace: 3:59 /km | Avg HR: 172 bpm | Calories: 1420 kcal\n   LabelId: 478123456789012345 | SportType: 100\n\n2. Indoor Cycling — 2026-12-15\n   Time Window: startTimestamp=1797350400 | endTimestamp=1797353400\n   Duration: 50:00\n | Avg HR: 128 bpm | Calories: 410 kcal\n   LabelId: 478123456789012346 | SportType: 201').items.map(x=>x.a);
+  assert.deepEqual([a.sport,a.km,a.sec,a.hr,a.date],['run',21.1,5034,172,'2026-12-13']);assert.deepEqual([b.sport,b.km,b.sec,b.hr],['ride',0,3000,128]);
+  assert.deepEqual(C.parseDaily('Daily Health Data — 20261221 to 20261223\n\n--- 20261221 ---\nHeart Rate: Avg 61 bpm | Min 44 bpm | Max 99 bpm\nTest RHR: No data\n\n--- 20261222 ---\nHeart Rate: Avg 60 bpm | Min 43 bpm | Max 151 bpm\nTest RHR: 47 bpm','heartRate'),{'2026-12-22':{rhr:47}});
+  assert.deepEqual(C.parseDaily('--- 20261222 ---\nSteps: 12,345 | Calories: 1,020 kcal | Exercise: 1h 02min\n\n--- 20261223 ---\nSteps: 0 | Calories: 0 kcal','steps'),{'2026-12-22':{steps:12345}});
+  assert.deepEqual(C.parseDaily('--- 20261222 ---\nAverage Stress: 31\nRelaxed: No data\nLow: No data','stress'),{'2026-12-22':{stress:31}});
+  assert.deepEqual(C.parseDaily('EvoLab — 2026-09-24 to 2026-12-23\n2026-12-21: load 6-week 90, load 7-day 82, ratio 0.9\n2026-12-22: VO2max 58, running level 88.5, threshold pace 3:52 /km, threshold HR 171 bpm, load 6-week 91, load 7-day 84, ratio 0.92','fitness'),{'2026-12-21':{lt:90,st:82},'2026-12-22':{vo2:58,level:88.5,lt:91,st:84,tpace:232}});
+  const hrv='Sleep HRV — 2026-12-22 to 2026-12-23\n====\nNote: x\n\nHRV Assessment — Last 2 days\n====\n\n2026-12-22:\n  HRV Avg: 58 ms — Normal\n  Normal Range: 50 - 70 ms\n  Baseline: 60 ms\n2026-12-23:\n  HRV Avg: 71 ms — Above normal\n  Normal Range: 50 - 70 ms\n\nSleep HRV Time Series — Last 2 days\n====\n\n2026-12-23:\n  timestamp=1798000000, timezone=4, hrv=33 ms, status=1';
+  assert.deepEqual(C.parseDaily(hrv,'hrv'),{'2026-12-22':{hrv:58,hlo:50,hhi:70},'2026-12-23':{hrv:71,hlo:50,hhi:70}});assert.equal(C.parseHrv(hrv).hrv,71);
+  assert.equal(C.parseSleep('2026-12-23\nSleep Score: 80\nDaily Sleep: 7h 05min (incl. naps)\nMain Sleep (asleep): 6h 50min')[0].hours,7.08);
+});
+test('ISBN: comprobación y lectura de un código dibujado',()=>{
+  const B=require('./barcode.js');assert.equal(B.clean('978-84-9066-319-6'),'9788490663196');assert.equal(B.clean('0-306-40615-2'),'9780306406157');assert.equal(B.clean('9788490663197'),null);assert.equal(B.clean('hola'),null);
+  const inv=s=>[...s].map(c=>1-c).join(''),bits=c=>'101'+[...c.slice(1,7)].map((d,i)=>B.FIRST[c[0]][i]==='L'?B.L[d]:[...inv(B.L[d])].reverse().join('')).join('')+'01010'+[...c.slice(7)].map(d=>inv(B.L[d])).join('')+'101';
+  const draw=(c,m)=>{const b=bits(c),width=400,height=120,data=new Uint8ClampedArray(width*height*4).fill(250);for(let y=0;y<height;y++)for(let i=0;i<95*m;i++)if(b[Math.floor(i/m)]==='1')data.fill(20,(y*width+50+i)*4,(y*width+50+i)*4+3);return {data,width,height}};
+  for(const c of ['9788490663196','9788418118036','9791234567896'])assert.equal(B.decode(draw(c,3)),c);
+  assert.equal(B.decode({data:new Uint8ClampedArray(400*120*4).fill(200),width:400,height:120}),null);
+});
+test('plan: carrera intermedia y días cambiados',()=>{
+  const P=require('./plan.js'),half={id:'h',name:'H',km:21.0975,sec:4800,date:'2027-04-04'},mid={id:'s',name:'S',km:7,sec:1540,date:'2027-01-16'},done={km:21.0975,date:'2026-12-13',result:5034},cfg={start:'2026-12-28',km:42,days:6};
+  const w=P.week(cfg,half,[done,half,mid],P.reference([],[done],'2026-12-23'),'2027-01-11');
+  assert.deepEqual([w.days[5].kind,w.days[5].km,w.days[4].kind],['race',10,'rest']);assert.match(w.days[5].text,/3:40/);assert.notEqual(w.days[3].kind,'hard');assert.equal(w.days[6].kind,'easy');
+  const c=P.week({...cfg,custom:{'2027-01-12':{kind:'bike',title:'Bici',min:60}}},half,[done],null,'2027-01-11');assert.equal(c.days[1].kind,'bike');assert.equal(c.days[1].km,0);
+  assert.equal(P.phase(cfg,half,[done,half],'2027-03-29'),'carrera');assert.equal(P.phase(cfg,half,[done,half],'2027-03-22'),'afinado');assert.equal(P.phase(cfg,half,[done,half],'2027-02-08'),'especifico');
+  assert.equal(P.phase(cfg,half,[{...mid,result:1560},half],'2027-01-18'),'base');
+});

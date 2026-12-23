@@ -220,6 +220,12 @@ button.inlinebtn{min-height:44px;padding:0;font-size:15px}
 .session.rest h3{color:var(--bruma);font-weight:500}.session.today .when b{color:var(--fiordo)}.session h3 small{font-weight:500;color:var(--bruma)}
 .session .soft,.session .ok{display:block;font-size:15px}
 .session.hard h3::before,.session.race h3::before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--s2);margin-right:8px}
+p .num{font-family:inherit}
+/* Escáner */
+.viewfinder{position:relative;aspect-ratio:4/3;border-radius:20px;overflow:hidden;background:#071a29}
+.viewfinder video{width:100%;height:100%;object-fit:cover;display:block}
+.viewfinder i{position:absolute;inset:24% 9%;border:3px solid #fff;border-radius:14px;box-shadow:0 0 0 999px #071a2966}
+.pair{display:flex;gap:10px;align-items:center}
 /* Navegación */
 nav{position:fixed;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,1fr);padding:6px max(8px,calc(50vw - 320px)) calc(6px + env(safe-area-inset-bottom));background:var(--placa);border-top:1px solid var(--linea);z-index:5}
 nav button{background:none;color:var(--bruma);min-height:54px;padding:4px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600}

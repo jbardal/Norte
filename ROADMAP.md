@@ -33,3 +33,9 @@
 - Entreno se abre en Panel: semáforo, semana y todas las gráficas en un carrusel. Si COROS está conectado y no hay entrenamientos, lo dice.
 - Cita diaria de autores clásicos con una aplicación práctica; se puede guardar, compartir o llevar al diario.
 - Letra, tamaño y tema en Ajustes (`look.js`). Cierre del día con dos deslizadores y su gráfica en Diario.
+
+## Libros por código y plan editable (1.6)
+
+- `barcode.js` lee EAN-13 en el propio móvil (Safari no trae lector). A Open Library solo se envía el ISBN. Se puede encadenar un libro tras otro con el mismo año de lectura.
+- Plan: cada día se puede cambiar, y las carreras intermedias ajustan la víspera y el día siguiente.
+- COROS: formatos ajustados con un informe real para entrenamientos, sueño, VFC, pulso en reposo, estrés, pasos y evolución de EvoLab.
