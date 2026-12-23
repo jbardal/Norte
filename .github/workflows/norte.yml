@@ -26,8 +26,9 @@ jobs:
       - name: Build
         run: |
           mkdir -p dist
-          cp index.html app.css vault.js storage.js training.js session.js coros.js daily.js charts.js insights.js tips.js plan.js grow.js views.js app.js gate.js sw.js manifest.json icon.svg icon-192.png icon-512.png apple-touch-icon.png dist/
+          cp index.html app.css vault.js storage.js training.js session.js coros.js look.js quotes.js daily.js charts.js insights.js tips.js plan.js grow.js views.js app.js gate.js sw.js manifest.json icon.svg icon-192.png icon-512.png apple-touch-icon.png dist/
           mkdir dist/photos && cp photos/*.jpg dist/photos/
+          cp -r fonts dist/fonts
           touch dist/.nojekyll
       - name: Chromium and WebKit
         run: |

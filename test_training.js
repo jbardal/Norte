@@ -31,10 +31,11 @@ test('semanas de lunes a domingo',()=>{const w=T.weeks([run('2026-12-20',8),run(
 test('resumen sin datos no inventa valores',()=>{const s=T.summary([],'2026-12-22');assert.deepEqual([s.week,s.change,s.pace,s.longest],[0,null,null,0])});
 test('predicción de Riegel y falta de base',()=>{const p=T.predict([run('2026-12-10',10,2500)],21.0975,'2026-12-22');assert.equal(Math.round(p.sec),Math.round(2500*2.10975**1.06));assert.equal(T.predict([run('2026-12-10',6,1500)],42.195,'2026-12-22'),null);assert.equal(T.predict([run('2026-06-10',10,2500)],10,'2026-12-22'),null)});
 test('correlación solo con 14 días',()=>{const a=Array.from({length:14},(_,i)=>({date:T.addDays('2026-12-01',i),value:i}));assert.equal(T.correlation(a,a).r,1);assert.equal(T.correlation(a.slice(1),a).r,null)});
-test('foto y frase: sin huecos, sin repetir pareja en dos años y todas las fotos existen',()=>{
-  const D=require('./daily.js'),fs=require('node:fs'),seen=new Set();
-  for(let i=0;i<774;i++){const p=D.dailyPick(T.addDays('2026-12-23',i));assert.ok(p.phrase&&fs.existsSync(p.photo),p.photo);seen.add(p.photo+p.phrase)}
-  assert.equal(seen.size,774);assert.equal(new Set(D.PHRASES).size,D.PHRASES.length)});
+test('foto y cita: sin repetir pareja en tres años, con autor y fuente',()=>{
+  const D=require('./daily.js'),{QUOTES}=require('./quotes.js'),fs=require('node:fs'),seen=new Set();let same=0,prev='';
+  for(let i=0;i<1170;i++){const p=D.dailyPick(T.addDays('2026-12-23',i));assert.ok(fs.existsSync(p.photo),p.photo);seen.add(p.photo+p.quote.id);if(p.quote.author===prev)same++;prev=p.quote.author}
+  assert.equal(seen.size,1170);assert.equal(new Set(QUOTES.map(q=>q.id)).size,65);assert.ok(same/1170<.25,String(same));
+  assert.ok(QUOTES.every(q=>q.text.length<=125&&/[.!?»]$/.test(q.text)&&q.author&&q.work&&q.today.length>10),QUOTES.filter(q=>q.text.length>125).map(q=>q.id).join())});
 test('COROS: lee los ejemplos de la guía oficial y variantes',()=>{
   const C=require('./coros.js');
   const r=C.parseRecords(`Sport Records — 2026-09-19 to 2026-10-18 (3 records)

@@ -15,7 +15,12 @@ async function removeItem(kind,id){
   const restore=undo;if(await save()){render();toast('Eliminado',true);undo=restore}else render();
 }
 const ACTIONS={
-  settings:()=>goTo('ajustes'),grow(b){growView=b.dataset.id;tab==='crecer'?render():goTo('crecer')},tip(b){tipStep[b.dataset.id]++;render();window.scrollTo(0,0)},
+  settings:()=>goTo('ajustes'),font(b){Look.set('font',b.dataset.id);render()},theme(b){Look.set('theme',b.dataset.id);render()},moreRuns(){moreRuns+=20;render()},
+  quote:b=>sheetQuote(b.dataset.id),
+  async quoteSave(b){const id=b.dataset.id,on=!s.quotes.includes(id);s.quotes=on?[id,...s.quotes]:s.quotes.filter(x=>x!==id);await save();sheetQuote(id);toast(on?'Cita guardada':'Cita quitada')},
+  quoteWrite(b){const q=QUOTES.find(x=>x.id===b.dataset.id);closeSheet();diaryView='diario';goTo('diario');const x=$('#journalform textarea');x.value=`«${q.text}» ${q.author}\n\n`;x.dispatchEvent(new Event('input',{bubbles:true}));x.focus()},
+  quoteShare(b){const q=QUOTES.find(x=>x.id===b.dataset.id);return navigator.share({text:`«${q.text}»\n${q.author}, ${q.work}`}).catch(()=>{})},
+  grow(b){growView=b.dataset.id;tab==='crecer'?render():goTo('crecer')},tip(b){tipStep[b.dataset.id]++;render();window.scrollTo(0,0)},
   tipAt(b){const k=b.dataset.id,n=(k==='ingles'?ENGLISH:SPEAKING).length;tipStep[k]=((Number(b.dataset.n)-dayNumber()*7)%n+n)%n||n;render();window.scrollTo(0,0)},say:b=>say(b.dataset.text),talk,
   book:b=>sheetBook(b.dataset.id),bookDone:b=>sheetBook(b.dataset.id,'leido'),bookRemove(b){closeSheet();return removeItem('books',b.dataset.id)},coverSearch,coverPhoto:()=>$('#coverFile').click(),money:sheetMoney,moneyStart:sheetMoneyStart,planSetup:sheetPlan,
   log:b=>b.dataset.type==='book'?sheetBook(null,'leido'):b.dataset.type==='saving'?sheetMoney():sheetLog(b.dataset.type||(tab==='entreno'?'km':metricShown)),closeSheet,
@@ -36,8 +41,18 @@ document.addEventListener('click',async e=>{
   if(b.dataset.tab){goTo(b.dataset.tab);return}
   await ACTIONS[b.dataset.act]?.(b);
 });
+// Deslizadores: el texto cambia al mover y se guarda al soltar
+document.addEventListener('input',e=>{
+  const x=e.target;if(x.type!=='range')return;const n=Number(x.value),out=x.closest('.slider').querySelector('output');x.style.setProperty('--v',(n-x.min)/(x.max-x.min)*100+'%');
+  if(x.dataset.mood)out.textContent=WORDS[x.dataset.mood][n-1];else if(x.id==='simmonth'){simMonthly=n;out.textContent=euro(n);$('#simtext').textContent=simText(moneyFacts(day()),n)}else out.textContent=n+' %';
+});
+// Puntos del carrusel
+document.addEventListener('scroll',e=>{const c=e.target;if(!c.classList?.contains('carousel'))return;const i=Math.round(c.scrollLeft/(c.firstElementChild.offsetWidth+12));[...c.nextElementSibling.children].forEach((d,k)=>d.classList.toggle('on',k===i))},{capture:true,passive:true});
 document.addEventListener('change',async e=>{
   const x=e.target;
+  if(x.dataset.mood){(s.mood[day()]??={})[x.dataset.mood]=Number(x.value);await save();return}
+  if(x.dataset.book){const b=s.books.find(b=>b.id===x.dataset.book);if(b){b.progress=Number(x.value);await save()}return}
+  if(x.id==='looksize'){Look.set('size',Number(x.value));return}
   if(x.dataset.check){const d=x.dataset.date||day();(s.checks[d]??={})[x.dataset.check]=x.checked;await save();render();return}
   if(x.dataset.close){s.closed[x.dataset.close]=x.checked;await save();render();return}
   if(x.id==='metricShown'){metricShown=x.value;render();$('#metricShown').focus()}
@@ -76,10 +91,9 @@ const FORMS={
   raceform(v,f){const km=v.dist==='otra'?decimal(v.km):Number(v.dist),sec=Training.parseTime(v.time);need(v.name.trim(),'Ponle un nombre.');need(km>=.1&&km<=1000,'Revisa los kilómetros.');need(!Number.isNaN(sec),'Escribe el tiempo como 45:30 o 1:32:10.');need(!sec||sec/km>=120,'Ese ritmo no parece posible.');
     const extra={};for(const [k,t] of [['dream',v.dream],['result',v.result]]){const n=Training.parseTime(t);need(!Number.isNaN(n)&&(!n||n/km>=120),'Revisa los tiempos. Escríbelos como 45:30 o 1:32:10.');if(n)extra[k]=n}need(!extra.result||v.date&&v.date<=day(),'Para apuntar un resultado, indica la fecha de la carrera.');
     const r={id:f.dataset.id||newId(),name:v.name.trim(),km,date:v.date,...extra};if(sec)r.sec=sec;s.races=[...s.races.filter(x=>x.id!==r.id),r];return 'Carrera guardada'},
-  bookform(v,f){need(v.title.trim(),'Escribe el título.');need(!v.start||!v.end||v.start<=v.end,'La fecha de fin es anterior a la de inicio.');const id=f.dataset.id||'b-'+newId(),b={id,title:v.title.trim(),author:v.author.trim(),status:v.status,start:v.start,end:v.status==='leido'?v.end||day():v.end,note:v.note.trim()};if(v.rating)b.rating=Number(v.rating);if(coverDraft)b.cover=coverDraft;s.books=[...s.books.filter(x=>x.id!==id),b];coverDraft=null;return 'Libro guardado'},
+  bookform(v,f){need(v.title.trim(),'Escribe el título.');need(!v.start||!v.end||v.start<=v.end,'La fecha de fin es anterior a la de inicio.');const id=f.dataset.id||'b-'+newId(),b={id,title:v.title.trim(),author:v.author.trim(),status:v.status,start:v.start,end:v.status==='leido'?v.end||day():v.end,note:v.note.trim()};const was=s.books.find(x=>x.id===id);if(was?.progress&&v.status==='leyendo')b.progress=was.progress;if(v.rating)b.rating=Number(v.rating);if(coverDraft)b.cover=coverDraft;s.books=[...s.books.filter(x=>x.id!==id),b];coverDraft=null;return 'Libro guardado'},
   moneyform(v){const n=decimal(v.value);need(n>0&&n<=1e9,'Escribe una cantidad, por ejemplo 350 o 1.750,50.');need(validDate(v.date)&&v.date<=day(),'Elige una fecha de hoy o anterior.');const l={id:newId(),type:'saving',date:v.date,value:v.kind==='out'?-n:n};if(v.note.trim())l.note=v.note.trim();s.logs.push(l);return v.kind==='out'?'Retirada apuntada':'Ahorro apuntado'},
   moneystart(v){if(!v.start.trim()){delete s.savingStart;return 'Saldo inicial quitado'}const n=decimal(v.start);need(Number.isFinite(n)&&n<=1e9,'Escribe una cantidad, por ejemplo 12.000.');s.savingStart=n;return 'Saldo inicial guardado'},
-  simform(v){const n=decimal(v.monthly);if(!(n>0&&n<=1e9)){toast('Escribe una cantidad, por ejemplo 500.');return null}simMonthly=n;render();return null},
   planform(v){const km=decimal(v.km);need(km>=5&&km<=250,'Indica entre 5 y 250 km por semana.');const m=Training.monday(day()),cfg={days:Number(v.days),km,start:m};if(v.race)cfg.race=v.race;if(Plan.phase(cfg,null,s.races,m)==='recuperacion')cfg.start=Training.addDays(m,7);if(s.plan?.km===km)cfg.start=s.plan.start;s.plan=cfg;return 'Plan listo'},
   journalform(v){need(v.text.trim(),'Escribe algo antes de guardar.');s.journal.push({id:newId(),date:day(),type:'Reflexión',text:v.text.trim(),next:v.next.trim()});return 'Entrada guardada'},
   reviewform(v){need(v.text.trim(),'Escribe algo antes de guardar.');s.journal.push({id:newId(),date:day(),type:'Balance semanal',text:v.text.trim(),next:v.next.trim()});return 'Revisión guardada en tu diario'},

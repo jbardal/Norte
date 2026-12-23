@@ -13,7 +13,9 @@ function validateNew(x){
   list('habitList',i=>text(i.text)&&optional(i.archived,v=>typeof v==='boolean'));
   list('milestones',i=>text(i.title)&&validDate(i.date));
   list('races',i=>text(i.name)&&range(.1,1000)(i.km)&&(i.date===''||validDate(i.date))&&['sec','dream','result'].every(k=>optional(i[k],range(1,864000))));
-  list('books',i=>text(i.title)&&['leyendo','quiero','leido','dejado'].includes(i.status)&&['start','end'].every(k=>optional(i[k],v=>v===''||validDate(v)))&&optional(i.rating,range(1,5))&&['author','note'].every(k=>optional(i[k],text))&&optional(i.cover,v=>text(v)&&v.length<80000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v)));
+  list('books',i=>text(i.title)&&['leyendo','quiero','leido','dejado'].includes(i.status)&&['start','end'].every(k=>optional(i[k],v=>v===''||validDate(v)))&&optional(i.rating,range(1,5))&&optional(i.progress,range(0,100))&&['author','note'].every(k=>optional(i[k],text))&&optional(i.cover,v=>text(v)&&v.length<80000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v)));
+  if(x.quotes!==undefined&&!(Array.isArray(x.quotes)&&x.quotes.every(text)))throw Error('Citas inválidas');
+  if(x.mood!==undefined&&!(record(x.mood)&&Object.entries(x.mood).every(([d,m])=>validDate(d)&&record(m)&&['mood','energy'].every(k=>optional(m[k],range(1,10))))))throw Error('Balance inválido');
   if(!optional(x.savingStart,range(-1e9,1e9)))throw Error('Ahorro inválido');
   if(x.plan!==undefined&&!(record(x.plan)&&[5,6].includes(x.plan.days)&&range(5,250)(x.plan.km)&&validDate(x.plan.start)))throw Error('Plan inválido');
   list('activities',i=>validDate(i.date)&&SPORT_IDS.includes(i.sport)&&range(0,2000)(i.km)&&range(0,864000)(i.sec)&&optional(i.elev,range(0,20000))&&optional(i.hr,range(30,250))&&optional(i.effort,range(1,10))&&['name','note','source','start'].every(k=>optional(i[k],text)));
@@ -25,7 +27,7 @@ function readLegacy(){s=blankState();try{const raw=localStorage.getItem(KEY);if(
 function normalize(state){state.focus??={};state.drafts??={};state.targetsByYear??=(state.targets?{2027:{...state.targets}}:{});delete state.kind;
   state.habitList??=(state.habits||[]).map((text,i)=>({id:'h'+i,text}));
   state.milestones??=(state.deadlines||[]).map(([date,title],i)=>({id:'d'+i,date,title}));
-  delete state.habits;delete state.deadlines;state.activities??=[];state.races??=[];state.decisions??=[];state.books??=[];return state}
+  delete state.habits;delete state.deadlines;state.activities??=[];state.races??=[];state.decisions??=[];state.books??=[];state.quotes??=[];state.mood??={};return state}
 const RESCUE='norte.rescue.v1.';let savedCore='',pendingRescues=[],memoryRescues=[],dirtyDrafts=new Set();
 function core(state){const {drafts,...rest}=state;return JSON.stringify(rest)}
 function adopt(state,key,salt,raw){s=normalize(state);vaultKey=key;vaultSalt=salt;lastCipher=raw;savedCore=core(s);unlocked=true;storeOK=true;unreadableBackup=null}
@@ -108,6 +110,7 @@ function mergeStates(base,extra){
   for(const k of ['tasks','logs','journal','decisions','activities','habitList','milestones','races','books']){if(!extra[k])continue;const map=new Map((out[k]||[]).map(x=>[x.id,x]));for(const x of extra[k])map.set(x.id,x);out[k]=[...map.values()]}
   const daily=new Map();out.logs=out.logs.filter(l=>{if(!['sleep','phone'].includes(l.type))return true;daily.set(l.type+l.date,l);return false}).concat([...daily.values()]);
   for(const k of ['goals','closed','focus','targets','drafts'])if(extra[k])out[k]={...out[k],...extra[k]};
+  out.quotes=[...new Set([...(out.quotes||[]),...(extra.quotes||[])])];out.mood={...(out.mood||{}),...(extra.mood||{})};
   for(const k of ['plan','savingStart'])if(extra[k]!==undefined)out[k]=extra[k];
   for(const k of ['checks','targetsByYear'])for(const [d,v] of Object.entries(extra[k]||{}))out[k][d]={...out[k][d],...v};
   return out;

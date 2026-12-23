@@ -38,13 +38,24 @@ const Insights=(()=>{
 })();
 if(typeof module!=='undefined')module.exports=Insights;
 
-let trainView='plan';
+let trainView='panel';
 const hm=h=>{const m=Math.round(h*60);return `${Math.floor(m/60)} h ${m%60} min`};
 const nice=(d,o)=>showDate(d,o||{weekday:'short',day:'numeric',month:'short'});
 const sleepLogs=()=>s.logs.filter(l=>l.type==='sleep');
 const few=(title,text)=>`<section class="chart"><h3>${title}</h3><p class="soft">${text}</p></section>`;
 
-function trainSummary(list,t){
+/** Panel: lo esencial arriba y todas las gráficas en un carrusel que se desliza. */
+const plots=html=>(html.match(/<section class="chart[^"]*">[\s\S]*?<\/section>/g)||[]).filter(x=>x.includes('class="plot'));
+function carousel(cards){return cards.length?`<div class="carousel" tabindex="0" role="group" aria-label="Gráficas, desliza para ver más">${cards.join('')}</div><div class="pages" aria-hidden="true">${cards.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div>`:''}
+function trainPanel(list,t,says){
+  const connected=s.coros?.access,race=planRace(),ref=Plan.reference(list,s.races,t),today=s.plan&&Plan.week(s.plan,race,s.races,ref,Training.monday(t)).days.find(d=>d.date===t),li=Plan.light({body:s.coros?.body,days:s.coros?.days,today:t,change:Training.summary(list,t).change});
+  const now=`<button class="chart light ${li.level} todayrow" data-act="train" data-id="plan"><i aria-hidden="true"></i><span><b>${LIGHT[li.level][0]}</b><span class="soft">${today?`Hoy: ${esc(today.title.toLowerCase())}${today.km?`, ${fmt(today.km)} km`:''}`:'Crea tu plan de carrera'}</span></span></button>`;
+  if(!s.activities.length&&!list.length)return now+(connected?`<div class="note"><h3>COROS está conectado, pero no hay entrenamientos</h3><p class="soft">Toca Actualizar. Si sigue vacío, copia el informe técnico y envíamelo: dice qué ha respondido COROS, sin tus cifras.</p><div class="actions"><button data-act="corosSync">Actualizar</button><button data-act="corosReport">Informe técnico</button></div></div>`:corosPanel()+'<div class="note"><p>Tus gráficas aparecerán aquí en cuanto haya entrenamientos.</p></div>')+Charts.narrow(()=>carousel(plots(trainBody(t))));
+  const cards=Charts.narrow(()=>{const a=plots(trainSummary(list,t)),f=plots(trainForm(list,t)),b=plots(trainBody(t));return [a[0],...f,...b,...a.slice(1)].filter(Boolean)});
+  return now+trainWeek(list,t)+`<section class="block"><div class="head"><h2>Tus gráficas</h2><span class="soft">${plural(cards.length,'gráfica','gráficas')}</span></div>${carousel(cards)}</section>`+
+  (says.length?`<section class="says"><h2>Lo que dicen tus datos</h2><ul>${says.map(([x,w])=>`<li class="${w?'warn':''}">${x}</li>`).join('')}</ul></section>`:'')}
+const trainWeek=(list,t)=>trainSummary(list,t,true);
+function trainSummary(list,t,only=false){
   const all=[...s.activities,...list.filter(r=>r.log)],w=Training.weeks(list,t,12),wk=Insights.week(all,t),year=t.slice(0,4),target=targetsFor(year).km,cum=Insights.cumulative(list,year,t),cal=Insights.calendar(all,t),k=Insights.marks(list,s.activities,t);
   const delta=(a,b,f)=>!b?'':a===b?'igual':`${a>b?'+':'−'}${f(Math.abs(a-b))}`,dur=x=>x>=3600?hm(x/3600):Math.round(x/60)+' min';
   const tiles=[['Correr',fmt(wk.now.km)+' km',delta(wk.now.km,wk.before.km,x=>fmt(x)+' km')],['Tiempo activo',dur(wk.now.sec),delta(wk.now.sec,wk.before.sec,dur)],['Sesiones',fmt(wk.now.sessions),delta(wk.now.sessions,wk.before.sessions,x=>fmt(x))],['Desnivel',fmt(wk.now.elev,0)+' m',delta(wk.now.elev,wk.before.elev,x=>fmt(x,0)+' m')]];
@@ -53,12 +64,13 @@ function trainSummary(list,t){
   const active=cal.filter(d=>d.count).length,past=cal.filter(d=>!d.future).length,kmTip=d=>`${nice(d)}: ${fmt(cum.filter(p=>p[0]<=d).at(-1)[1])} km acumulados`;
   const mark=(l,a,v)=>a?[l,v(a),nice(a.date,{day:'numeric',month:'short'})]:null,run=a=>`${Training.fmtPace(a.sec/a.km)} en ${fmt(a.km)} km`;
   const best=[mark('Tirada más larga',k.longest,a=>fmt(a.km)+' km'),k.week&&['Mejor semana',fmt(k.week[1])+' km','desde el '+nice(k.week[0],{day:'numeric',month:'short'})],k.b5!==k.b10&&mark('Más rápida, 5 km o más',k.b5,run),k.b10!==k.b21&&mark('Más rápida, 10 km o más',k.b10,run),mark('Más rápida, media o más',k.b21,run),mark('Más desnivel',k.elev,a=>fmt(a.elev,0)+' m')].filter(Boolean);
-  return `<h2>Últimos 7 días</h2><p class="soft" style="margin-top:4px">Debajo, la diferencia con los 7 días anteriores.</p><dl class="facts tiles">${tiles.map(([l,v,d])=>`<div><dt>${l}</dt><dd>${v}</dd>${d?`<p class="soft">${d}</p>`:''}</div>`).join('')}</dl>`+
+  if(only)return `<h2>Últimos 7 días</h2><p class="soft" style="margin-top:4px">Debajo, la diferencia con los 7 días anteriores.</p><dl class="facts tiles">${tiles.map(([l,v,d])=>`<div><dt>${l}</dt><dd>${v}</dd>${d?`<p class="soft">${d}</p>`:''}</div>`).join('')}</dl>`;
+  return ``+
   Charts.card('Kilómetros por semana','Doce semanas. La última está en curso.',weekTip(w.at(-1),11),Charts.columns({label:'Kilómetros corridos en cada una de las últimas doce semanas',format:x=>fmt(x,0),every:2,data:w.map((x,i)=>({label:nice(x.from,{day:'numeric',month:'numeric'}),parts:[[i===11?'s1':'s1 past',x.km]],tip:weekTip(x,i)}))}),[['Semana','km','Carreras'],w.map(x=>[nice(x.from,{day:'numeric',month:'short'}),fmt(x.km),x.count])])+
-  `<details class="more"><summary>Más gráficas</summary>`+Charts.card('Constancia',`${active} días activos de los últimos ${past}. Más oscuro, más tiempo.`,dayTip(cal.filter(d=>!d.future).at(-1)),Charts.calendar({days:cal.map(d=>({...d,tip:dayTip(d)})),label:`Calendario de actividad: ${active} días activos de ${past}`}))+
+  Charts.card('Constancia',`${active} días activos de los últimos ${past}. Más oscuro, más tiempo.`,dayTip(cal.filter(d=>!d.future).at(-1)),Charts.calendar({days:cal.map(d=>({...d,tip:dayTip(d)})),label:`Calendario de actividad: ${active} días activos de ${past}`}))+
   Charts.card(`Tu ${year} acumulado`,target?`Meta: ${fmt(target)} km. La línea roja marca el ritmo para lograrla.`:`${fmt(cum.at(-1)[1])} km corridos este año.`,kmTip(t),Charts.time({series:[{color:'s1',points:cum}],goal:target?[[year+'-01-01',0],[year+'-12-31',target]]:null,zero:true,format:x=>fmt(x,0),tip:kmTip,label:`Kilómetros acumulados en ${year}: ${fmt(cum.at(-1)[1])}`}))+
   (sports.length>1?`<section class="chart"><h3>En qué entrenas</h3><p class="soft">Tiempo por deporte en los últimos 28 días.</p>${Charts.bars(sports.map(([k,v])=>[SPORTS[k],v,dur(v)]))}</section>`:'')+
-  (best.length?`<section class="chart"><h3>Tus mejores del último año</h3><p class="soft">Con el ritmo medio de cada carrera completa, no de sus parciales.</p><ul class="list">${best.map(([l,v,d])=>`<li class="line"><span class="grow">${l}<br><span class="soft">${d}</span></span><span class="num">${v}</span></li>`).join('')}</ul></section>`:'')+'</details>'}
+  (best.length?`<section class="chart"><h3>Tus mejores del último año</h3><p class="soft">Con el ritmo medio de cada carrera completa, no de sus parciales.</p><ul class="list">${best.map(([l,v,d])=>`<li class="line"><span class="grow">${l}<br><span class="soft">${d}</span></span><span class="num">${v}</span></li>`).join('')}</ul></section>`:'')}
 
 function trainForm(list,t){
   const l=Insights.timed(list,t),b=s.coros?.body||{},days=s.coros?.days||{},pred=[[10,b.p10],[21.0975,b.p21],[42.195,b.p42]];let out='';

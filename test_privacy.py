@@ -15,13 +15,13 @@ class Privacy(unittest.TestCase):
         self.assertEqual(bad, [])
 
     def test_no_embedded_seed(self):
-        for name in ('app.js', 'views.js', 'storage.js', 'session.js', 'coros.js', 'charts.js', 'insights.js', 'tips.js', 'plan.js', 'grow.js', 'training.js'):
+        for name in ('app.js', 'views.js', 'storage.js', 'session.js', 'coros.js', 'charts.js', 'insights.js', 'quotes.js', 'look.js', 'tips.js', 'plan.js', 'grow.js', 'training.js'):
             with open(name, encoding='utf-8') as source:
                 self.assertNotIn('SEED', source.read())
 
     def test_no_secrets_or_personal_email(self):
         for name in FILES:
-            if name.endswith(('.png', '.jpg')) or name == 'test_privacy.py':
+            if name.endswith(('.png', '.jpg', '.woff')) or name == 'test_privacy.py':
                 continue
             with open(name, encoding='utf-8') as source:
                 text = source.read()

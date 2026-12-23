@@ -23,9 +23,9 @@ Lee archivos FIT, TCX, GPX y el `activities.csv` de la exportación de Strava, s
 
 Cada cambio en `main` se publica si todas las pruebas pasan.
 
-## Foto y frase del día
+## Foto y cita del día
 
-`daily.js` elige una foto y una frase según la fecha local. Las frases son originales. Las fotos son de dominio público o CC0; autor y origen en [photos/CREDITOS.md](photos/CREDITOS.md). Se sirven desde la propia app y se guardan para verlas sin conexión.
+`daily.js` elige una foto y una cita según la fecha local. Las 65 citas de `quotes.js` llevan autor, obra y lugar, y se han localizado en el texto original (Perseus y Proyecto Gutenberg); las que no están en español se han traducido para NORTE. Las fotos son de dominio público o CC0: [photos/CREDITOS.md](photos/CREDITOS.md). La letra Alegreya, de Huerta Tipográfica, se sirve desde `fonts/` con licencia [OFL](fonts/OFL.txt).
 
 ## COROS
 

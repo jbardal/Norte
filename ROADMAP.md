@@ -27,3 +27,9 @@
 - `grow.js`: libros con portada (Open Library o foto, reducida a 150 × 225 y cifrada), ahorro con meta y simulador, y consejos de inglés y oratoria (`tips.js`) sin registro de sesiones.
 - `plan.js`: ritmos con las fórmulas de Daniels y Gilbert, fases según la fecha de la carrera y semáforo diario. Orientativo.
 - Pendiente: enviar los entrenamientos al reloj. Hace falta el permiso de escritura y el esquema exacto de COROS.
+
+## Citas, panel y aspecto (1.5)
+
+- Entreno se abre en Panel: semáforo, semana y todas las gráficas en un carrusel. Si COROS está conectado y no hay entrenamientos, lo dice.
+- Cita diaria de autores clásicos con una aplicación práctica; se puede guardar, compartir o llevar al diario.
+- Letra, tamaño y tema en Ajustes (`look.js`). Cierre del día con dos deslizadores y su gráfica en Diario.

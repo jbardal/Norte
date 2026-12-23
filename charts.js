@@ -2,7 +2,9 @@
 // Gráficas en SVG, sin librerías. Cada una lleva título, lectura al tocar y tabla con los mismos datos.
 const Charts=(()=>{
   const DAY=86400000,n=x=>Math.round(x*10)/10,e=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const width=()=>typeof innerWidth==='undefined'?314:Math.max(240,Math.min(innerWidth,640)-76);
+  let inset=0;const width=()=>typeof innerWidth==='undefined'?314:Math.max(210,Math.min(innerWidth/Look.zoom(),640)-76-inset);
+  /** Dibuja más estrecho, para que en el carrusel asome la tarjeta siguiente. */
+  const narrow=f=>{inset=26;try{return f()}finally{inset=0}};
   const at=d=>Date.parse(d+'T00:00:00Z')/DAY,short=d=>new Date(d+'T12:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'short'});
   const STEPS=[1,2,2.5,5,10],TIME=[1,2,5,10,15,20,30,60,120,300,600,900,1800,3600];
   /** Entre tres y cinco marcas redondas que cubren el intervalo. */
@@ -61,6 +63,6 @@ const Charts=(()=>{
     for(const type of ['pointerdown','pointermove'])document.addEventListener(type,ev=>{if(!ev.target.closest?.('.plot'))return;const h=find(ev);if(h)show(h)},{passive:true});
     document.addEventListener('keydown',ev=>{const svg=ev.target.closest?.('.plot'),d={ArrowRight:1,ArrowLeft:-1}[ev.key];if(!svg||!d)return;ev.preventDefault();const l=[...svg.querySelectorAll('[data-tip]')],i=l.findIndex(x=>x.classList.contains('picked'));show(l[i<0?l.length-1:Math.max(0,Math.min(l.length-1,i+d))])});
   }
-  return {ticks,card,legend,time,columns,calendar,bars,ring,short,width};
+  return {narrow,ticks,card,legend,time,columns,calendar,bars,ring,short,width};
 })();
 if(typeof module!=='undefined')module.exports=Charts;
