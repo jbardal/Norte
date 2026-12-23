@@ -91,8 +91,8 @@ label{display:block;font-size:15px;font-weight:600;margin:16px 0 6px}
 .note.warn{border-color:var(--norte)}
 .panel{background:var(--placa);border-radius:22px;padding:20px;margin-top:16px}
 .panel p+p,.panel h3+p{margin-top:6px}
-.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:var(--fiordo-suave);border-radius:16px;padding:4px;margin-bottom:22px}
-.seg button{background:none;min-height:42px;padding:6px 8px;font-size:15px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(max-content,1fr);gap:2px;background:var(--fiordo-suave);border-radius:16px;padding:4px;margin-bottom:22px}
+.seg button{background:none;min-height:42px;padding:6px 3px;font-size:clamp(13px,3.9vw,15px)}
 .seg button[aria-pressed=true]{background:var(--placa)}
 .chips{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
 .chips label{margin:0;font-weight:600}
