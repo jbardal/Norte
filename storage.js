@@ -12,7 +12,7 @@ function validateNew(x){
   if(x.coros!==undefined&&(!record(x.coros)||(x.coros.base!==undefined&&!/^https:\/\/mcp(eu|us)\.coros\.com$/.test(x.coros.base))))throw Error('Conexión inválida');
   list('habitList',i=>text(i.text)&&optional(i.archived,v=>typeof v==='boolean'));
   list('milestones',i=>text(i.title)&&validDate(i.date));
-  list('races',i=>text(i.name)&&range(.1,1000)(i.km)&&(i.date===''||validDate(i.date))&&['sec','dream','result'].every(k=>optional(i[k],range(1,864000))));
+  list('races',i=>text(i.name)&&range(.1,1000)(i.km)&&(i.date===''||validDate(i.date))&&['sec','dream','result'].every(k=>optional(i[k],range(1,864000)))&&optional(i.status,v=>['','idea','sorteo','inscrito','no'].includes(v))&&optional(i.ref,v=>text(v)&&/^[a-z0-9-]{1,60}$/.test(v))&&optional(i.prep,v=>record(v)&&Object.values(v).every(b=>typeof b==='boolean')));
   list('books',i=>text(i.title)&&['leyendo','quiero','leido','dejado'].includes(i.status)&&['start','end'].every(k=>optional(i[k],v=>v===''||validDate(v)))&&optional(i.rating,range(1,5))&&optional(i.progress,range(0,100))&&optional(i.year,range(1900,2200))&&optional(i.isbn,v=>/^(97[89]\d{10})?$/.test(v))&&['author','note'].every(k=>optional(i[k],text))&&optional(i.cover,v=>text(v)&&v.length<80000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v)));
   if(x.quotes!==undefined&&!(Array.isArray(x.quotes)&&x.quotes.every(text)))throw Error('Citas inválidas');
   if(x.mood!==undefined&&!(record(x.mood)&&Object.entries(x.mood).every(([d,m])=>validDate(d)&&record(m)&&['mood','energy'].every(k=>optional(m[k],range(1,10))))))throw Error('Balance inválido');

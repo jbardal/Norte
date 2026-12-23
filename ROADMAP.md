@@ -39,3 +39,9 @@
 - `barcode.js` lee EAN-13 en el propio móvil (Safari no trae lector). A Open Library solo se envía el ISBN. Se puede encadenar un libro tras otro con el mismo año de lectura.
 - Plan: cada día se puede cambiar, y las carreras intermedias ajustan la víspera y el día siguiente.
 - COROS: formatos ajustados con un informe real para entrenamientos, sueño, VFC, pulso en reposo, estrés, pasos y evolución de EvoLab.
+
+## Carreras (1.7)
+
+- Pestaña Carreras: línea de temporada, buscador europeo, sugerencias por fecha y alternativas si una carrera depende de un sorteo.
+- Ficha de carrera: cuenta atrás, pasos por kilómetro, preparativos y evento para el calendario.
+- Las carreras en duda o sin plaza no cambian el plan. El catálogo hay que revisarlo cada pocos meses.

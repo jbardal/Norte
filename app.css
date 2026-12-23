@@ -250,3 +250,15 @@ dialog::backdrop{background:#04101bb3}
 .draft-note{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
 .covered main,.covered nav,.covered #fab,.covered dialog{visibility:hidden}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Carreras */
+.tag{display:inline-block;font:600 13px/1.3 var(--texto);padding:3px 9px;border-radius:9px;background:var(--fiordo-suave);color:var(--tinta);vertical-align:middle}
+.tag.sorteo,.tag.idea{background:none;box-shadow:inset 0 0 0 1.5px var(--linea)}.tag.inscrito{background:var(--fiordo);color:var(--sobre)}.tag.no{background:none;color:var(--bruma);padding-left:0}
+.out{color:var(--fiordo);font-weight:650;display:inline-flex;align-items:center;min-height:44px;text-underline-offset:3px}
+.season .pins{position:relative;margin-top:14px;border-bottom:2px solid var(--fiordo)}
+.pin{position:absolute;width:44px;height:44px;min-height:44px;margin-left:-22px;padding:0;background:none;display:flex;align-items:flex-end;justify-content:center}
+.pin span{width:30px;height:30px;display:grid;place-items:center;border-radius:9px 9px 0 0;font:700 14px var(--titulo);font-variant-numeric:lining-nums;background:var(--fiordo);color:var(--sobre)}
+.pin.sorteo span,.pin.idea span{background:var(--placa);color:var(--tinta);box-shadow:inset 0 0 0 2px var(--fiordo)}
+.season ol{list-style:none;display:grid;grid-template-columns:repeat(13,1fr);margin:6px 0 0;padding:0;font-size:13px;color:var(--bruma)}
+.book .when{flex:none;width:38px;text-align:center;font-size:13px;color:var(--bruma)}.book .when b{display:block;font:750 20px var(--titulo);color:var(--tinta)}
+#splits .seg{margin-bottom:12px}.scroll.free{max-height:none}.scroll.free th{background:none}

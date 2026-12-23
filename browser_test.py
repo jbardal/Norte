@@ -152,7 +152,7 @@ def training(browser):
     page.locator('#sheet button.primary').click()
     gpx = page.evaluate("s.activities.find(a=>a.source==='gpx')"); assert abs(gpx['km'] - 6) < .1 and gpx['sec'] == 1800, gpx
     tcx = page.evaluate("s.activities.find(a=>a.source==='tcx')"); assert (tcx['km'], tcx['sec'], tcx['hr']) == (5, 1500, 150), tcx
-    layout(page, 'panel'); page.locator('.seg [data-act=train][data-id=plan]').click()
+    layout(page, 'panel'); page.locator('.seg [data-act=train][data-id=carreras]').click()
     expect(page.locator('main')).to_contain_text('Para lograrlo necesitas ir a 4:00 /km'); expect(page.locator('main')).to_contain_text('Te faltan unos'); layout(page, 'entreno'); assert not page.evaluate('!!window.pwn')
     page.locator('.seg [data-act=train][data-id=panel]').click()
     assert page.locator('.carousel .plot').count() >= 5 and page.locator('.plot.calendar .cell').count() > 100
@@ -162,7 +162,7 @@ def training(browser):
     page.locator('.seg [data-act=train][data-id=cuerpo]').click(); expect(page.locator('main')).to_contain_text('Aún no hay datos'); page.locator('.seg [data-act=train][data-id=panel]').click()
     up(('activities.csv', CSV)); expect(page.locator('#sheet')).to_contain_text('16 ya estaban'); page.locator('#sheet button.primary').click(); assert page.evaluate('s.activities.length') == 18
     page.locator('.seg [data-act=train][data-id=panel]').click(); page.locator('main [data-kind=activities]').first.click(); wait(page, 's.activities.length===17'); page.locator('#toast button').click(); wait(page, 's.activities.length===18')
-    page.locator('.seg [data-act=train][data-id=plan]').click(); page.locator('.head [data-act=race]').click(); page.locator('#rdist').select_option('otra'); page.locator('#rname').fill('QA 15'); page.locator('#rkm').fill('15,5'); page.locator('#rtime').fill('1:10:00'); page.locator('#sheet button.primary').click(); wait(page, "s.races.some(r=>r.km===15.5&&r.sec===4200)")
+    page.locator('.seg [data-act=train][data-id=carreras]').click(); page.locator('.head [data-act=race]').click(); page.locator('#rdist').select_option('otra'); page.locator('#rname').fill('QA 15'); page.locator('#rkm').fill('15,5'); page.locator('#rtime').fill('1:10:00'); page.locator('#sheet button.primary').click(); wait(page, "s.races.some(r=>r.km===15.5&&r.sec===4200)")
     assert not errors, errors
     context.close()
 
@@ -224,14 +224,27 @@ def grow(browser):
     go(page, 'hoy'); page.locator('.tiprow').click(); expect(page.locator('.tip')).to_have_count(1); assert not page.evaluate("[...LOGGABLE,...YEARLY].some(k=>k==='english'||k==='speech')")
     # Plan
     page.evaluate("s.races.push({id:'p',name:'QA pasada',km:21.0975,date:Training.addDays(day(),-10),result:5034});0"); go(page, 'entreno')
-    page.evaluate("s.activities=Array.from({length:24},(_,i)=>({id:'q'+i,date:Training.addDays(day(),-2*i-1),sport:'run',km:10,sec:3000}));trainView='plan';render()"); expect(page.locator('main')).to_contain_text('Carreras terminadas'); page.locator('[data-act=planSetup]').click(); assert int(page.locator('#plankm').input_value()) >= 30; page.locator('#plandays').select_option('6'); layout(page, 'crear plan'); page.locator('#planform button.primary').click()
+    page.evaluate("s.activities=Array.from({length:24},(_,i)=>({id:'q'+i,date:Training.addDays(day(),-2*i-1),sport:'run',km:10,sec:3000}));trainView='carreras';render()"); expect(page.locator('main')).to_contain_text('Carreras terminadas'); page.locator('.seg [data-id=plan]').click(); page.locator('[data-act=planSetup]').click(); assert int(page.locator('#plankm').input_value()) >= 30; page.locator('#plandays').select_option('6'); layout(page, 'crear plan'); page.locator('#planform button.primary').click()
     expect(page.locator('.session')).to_have_count(14); expect(page.locator('main')).to_contain_text('opcional'); expect(page.locator('main')).to_contain_text('Sin datos de hoy' if False else 'Hoy'); layout(page, 'plan')
     page.locator('.session').nth(1).click(); layout(page, 'sesión'); page.locator('#skind').select_option('bike'); page.locator('#smin').fill('75'); page.locator('#sessionform button.primary').click(); wait(page, "Object.values(s.plan.custom)[0].min===75 && storeOK"); expect(page.locator('.session').nth(1)).to_contain_text('75 min'); expect(page.locator('.session').nth(1)).to_contain_text('tu cambio')
     page.locator('.session').nth(1).click(); page.locator('[data-act=sessionReset]').click(); wait(page, "Object.keys(s.plan.custom).length===0")
     for d in page.locator('details.more summary').all():
         d.click()
     expect(page.locator('main')).to_contain_text('3:55'); layout(page, 'plan abierto')
-    page.locator('[data-act=race]', has_text='QA media').click(); page.locator('#rdream').fill('1:20:00'); page.locator('#sheet button.primary').click(); expect(page.locator('main')).to_contain_text('Para nota: 1:20:00')
+    # Carreras
+    page.locator('.seg [data-id=carreras]').click(); page.locator('[data-act=raceView]', has_text='QA media').first.click(); layout(page, 'ficha de carrera'); expect(page.locator('#splits tbody tr')).to_have_count(5); expect(page.locator('#splits tbody tr').last).to_contain_text('1:24:23')
+    page.locator('#splits [data-v=progresivo]').click(); expect(page.locator('#splits [data-v=progresivo]')).to_have_attribute('aria-pressed', 'true'); expect(page.locator('#splits tbody tr').last).to_contain_text('1:24:23')
+    page.locator('#sheet label.check').first.click(); wait(page, "s.races.find(r=>r.id==='r').prep?.viaje===true && storeOK"); expect(page.locator('#sheet')).to_contain_text('1 de 6 listo')
+    page.locator('#sheet [data-act=race]').click(); page.locator('#rdream').fill('1:20:00'); page.locator('#sheet button.primary').click(); expect(page.locator('main')).to_contain_text('Para nota: 1:20:00'); assert page.evaluate("s.races.find(r=>r.id==='r').prep.viaje===true")
+    page.locator('.head [data-act=raceFind]').click(); layout(page, 'buscador'); page.locator('#findwhere').select_option('es'); page.locator('#findkm').select_option('42.195'); assert page.evaluate("Racebook.search({km:42.195,where:'es',month:''},day()).every(r=>r.country==='España')")
+    rows = page.locator('[data-act=raceFound]'); before = page.evaluate("JSON.stringify(Plan.week(s.plan,planRace(),planRaces(),null,Training.monday(day())))"); target = rows.last.get_attribute('data-id'); rows.last.click(); layout(page, 'carrera encontrada'); assert page.locator('#sheet a.out').get_attribute('rel') == 'noopener noreferrer'
+    page.locator('#foundform button.primary').click(); wait(page, f"s.races.some(r=>r.ref==='{target}'&&r.status==='idea') && storeOK"); assert before == page.evaluate("JSON.stringify(Plan.week(s.plan,planRace(),planRaces(),null,Training.monday(day())))")
+    page.locator('.head [data-act=raceFind]').click(); expect(page.locator('.pin')).to_have_count(1 if page.evaluate("s.races.filter(r=>r.date&&r.date>=day()&&daysTo(r.date)<330).length") else 0); layout(page, 'carreras')
+    page.evaluate("s.races.push({id:'v',name:'QA sorteo',km:42.195,date:Training.addDays(day(),300),status:'sorteo'});render()"); expect(page.locator('main')).to_contain_text('Pendiente de sorteo'); layout(page, 'temporada')
+    page.evaluate("sheetRaceView('v')"); layout(page, 'ficha maratón')
+    with page.expect_download() as d:
+        page.locator('[data-act=raceCal]').click()
+    ics = open(d.value.path(), encoding='utf8').read(); assert 'SUMMARY:QA sorteo' in ics and 'DTSTART;VALUE=DATE:' in ics; page.locator('#sheet [data-act=closeSheet]').click()
     lock(page); enter(page, OLD); assert page.evaluate("s.books.length===2 && s.plan.days===6 && s.savingStart===10000")
     assert not page.evaluate('!!window.pwn') and not errors, errors
     context.close()

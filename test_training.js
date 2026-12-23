@@ -142,3 +142,17 @@ test('plan: carrera intermedia y días cambiados',()=>{
   assert.equal(P.phase(cfg,half,[done,half],'2027-03-29'),'carrera');assert.equal(P.phase(cfg,half,[done,half],'2027-03-22'),'afinado');assert.equal(P.phase(cfg,half,[done,half],'2027-02-08'),'especifico');
   assert.equal(P.phase(cfg,half,[{...mid,result:1560},half],'2027-01-18'),'base');
 });
+
+test('catálogo de carreras: fechas válidas, sin repetidos y con enlace seguro',()=>{
+  const R=require('./racebook.js');assert.ok(R.BOOK.length>=70);assert.equal(new Set(R.BOOK.map(r=>r.id)).size,R.BOOK.length);
+  for(const r of R.BOOK){assert.equal(new Date(r.date+'T00:00:00Z').toISOString().slice(0,10),r.date);assert.match(r.url,/^https:\/\/[a-z0-9.-]+\/[\w./?=-]*$/);assert.match(r.id,/^[a-z0-9-]{1,60}$/);assert.ok(r.km.length&&r.km.every(k=>[10,20,21.0975,42.195].includes(k)));assert.ok([0,6].includes(new Date(r.date+'T12:00:00Z').getUTCDay()),r.name)}
+  assert.deepEqual(R.BOOK.map(r=>r.date),R.BOOK.map(r=>r.date).sort())});
+test('sugerencias de carreras: encajan, no chocan y hay plan B si falta el sorteo',()=>{
+  const R=require('./racebook.js'),t='2026-12-23',mine=[{name:'Corta',km:7,date:'2026-12-26'},{name:'Media QA',km:21.0975,date:'2027-04-04'},{name:'Maratón de Valencia',km:42.195,date:'2027-12-05',status:'sorteo'}],g=R.suggest(mine,t);
+  assert.deepEqual(g.map(x=>x.title),['Antes de Media QA','Antes de Maratón de Valencia','Si no te toca Maratón de Valencia']);assert.ok(g[0].items.some(x=>x.race.city==='Gijón'));assert.ok(g.every(x=>x.items.some(i=>i.race.country!=='España')));
+  assert.ok(g.flatMap(x=>x.items).every(x=>x.race.date>=t&&!R.clash(x.race.date,x.km,mine.filter(m=>!x.goal||m.name!==x.goal))));assert.ok(!g[2].items.some(x=>x.race.city==='Valencia'));
+  assert.equal(R.clash('2027-04-10',10,mine).name,'Media QA');assert.equal(R.clash('2027-02-27',10,mine),null);
+  assert.equal(R.suggest(mine.map(r=>({...r,status:'idea'})),t).length,0);assert.equal(R.suggest([],t).length,0)});
+test('pasos por kilómetro: el total cuadra y el progresivo acelera',()=>{
+  const R=require('./racebook.js');for(const [km,sec] of [[7,1540],[10,2280],[21.0975,4800],[42.195,10127]])for(const m of ['igual','progresivo']){const l=R.splits(km,sec,m);assert.equal(l.at(-1).time,sec);assert.equal(l.at(-1).km,km);assert.ok(l.every((x,i)=>!i||x.time>l[i-1].time));if(m==='progresivo')assert.ok(l[0].pace>=l.at(-1).pace)}
+  assert.equal(R.splits(42.195,10127).filter(x=>x.half).length,1);assert.equal(R.splits(21.0975,4800).length,5);assert.equal(R.splits(7,1540).length,7)});

@@ -30,3 +30,7 @@ Cada cambio en `main` se publica si todas las pruebas pasan.
 ## COROS
 
 `coros.js` lee entrenamientos, sueño y recuperación de la cuenta de COROS que el usuario autorice. El navegador habla directamente con `mcpeu.coros.com` o `mcpus.coros.com`; no hay servidor intermedio. Detalles en [ROADMAP.md](ROADMAP.md).
+
+## Carreras
+
+`racebook.js` contiene una selección de carreras europeas con fecha, distancia y enlace. No se consulta nada en línea: el catálogo se revisa a mano y se publica con la app. La mayoría de fechas proceden del calendario de AIMS; el resto, de las webs de las carreras o de otras fuentes enlazadas en cada ficha.

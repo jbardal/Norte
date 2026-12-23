@@ -48,7 +48,7 @@ const few=(title,text)=>`<section class="chart"><h3>${title}</h3><p class="soft"
 const plots=html=>(html.match(/<section class="chart[^"]*">[\s\S]*?<\/section>/g)||[]).filter(x=>x.includes('class="plot'));
 function carousel(cards){return cards.length?`<div class="carousel" tabindex="0" role="group" aria-label="Gráficas, desliza para ver más">${cards.join('')}</div><div class="pages" aria-hidden="true">${cards.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div>`:''}
 function trainPanel(list,t,says){
-  const connected=s.coros?.access,race=planRace(),ref=Plan.reference(list,s.races,t),today=s.plan&&Plan.week(s.plan,race,s.races,ref,Training.monday(t)).days.find(d=>d.date===t),li=Plan.light({body:s.coros?.body,days:s.coros?.days,today:t,change:Training.summary(list,t).change});
+  const connected=s.coros?.access,race=planRace(),ref=Plan.reference(list,s.races,t),today=s.plan&&Plan.week(s.plan,race,planRaces(),ref,Training.monday(t)).days.find(d=>d.date===t),li=Plan.light({body:s.coros?.body,days:s.coros?.days,today:t,change:Training.summary(list,t).change});
   const now=`<button class="chart light ${li.level} todayrow" data-act="train" data-id="plan"><i aria-hidden="true"></i><span><b>${LIGHT[li.level][0]}</b><span class="soft">${today?`Hoy: ${esc(today.title.toLowerCase())}${today.km?`, ${fmt(today.km)} km`:''}`:'Crea tu plan de carrera'}</span></span></button>`;
   if(!s.activities.length&&!list.length)return now+(connected?`<div class="note"><h3>COROS está conectado, pero no hay entrenamientos</h3><p class="soft">Toca Actualizar. Si sigue vacío, copia el informe técnico y envíamelo: dice qué ha respondido COROS, sin tus cifras.</p><div class="actions"><button data-act="corosSync">Actualizar</button><button data-act="corosReport">Informe técnico</button></div></div>`:corosPanel()+'<div class="note"><p>Tus gráficas aparecerán aquí en cuanto haya entrenamientos.</p></div>')+Charts.narrow(()=>carousel(plots(trainBody(t))));
   const cards=Charts.narrow(()=>{const a=plots(trainSummary(list,t)),f=plots(trainForm(list,t)),b=plots(trainBody(t));return [a[0],...f,...b,...a.slice(1)].filter(Boolean)});
@@ -74,7 +74,7 @@ function trainSummary(list,t,only=false){
 
 function trainForm(list,t){
   const l=Insights.timed(list,t),b=s.coros?.body||{},days=s.coros?.days||{},pred=[[10,b.p10],[21.0975,b.p21],[42.195,b.p42]];let out='';
-  for(const r of s.races.filter(r=>r.sec&&!r.result&&!(r.date&&r.date<t))){
+  for(const r of planRaces().filter(r=>r.sec&&!r.result&&!(r.date&&r.date<t))){
     const own=Training.predict(list,r.km,t),c=pred.find(p=>p[1]&&Math.abs(p[0]-r.km)<.5)?.[1],cs=c?Training.parseTime(c.split(':').length===2&&r.km>15?c+':00':c):null,rows=[['Objetivo',r.sec,'goal'],...(own?[['Por tus carreras',own.sec,'s1']]:[]),...(cs?[['Según COROS',cs,'s2']]:[])];
     if(rows.length>1){const lo=Math.min(...rows.map(x=>x[1])),hi=Math.max(...rows.map(x=>x[1])),pad=Math.max(60,(hi-lo)*.15),g=(x)=>{const d=x-r.sec;return !d?'':d>0?`, a ${Training.fmtTime(d)}`:`, ${Training.fmtTime(-d)} mejor`};
       out+=`<section class="chart"><h3>${esc(r.name)}</h3><p class="soft">Más a la izquierda, más rápido. La línea roja es tu objetivo.</p><ul class="dots-row">${rows.map(([n,v,c])=>`<li><span>${n}</span><b class="num">${Training.fmtTime(v)}<small>${g(v)}</small></b><i><s style="left:${(r.sec-lo+pad)/(hi-lo+2*pad)*100}%"></s><u class="${c}" style="left:${(v-lo+pad)/(hi-lo+2*pad)*100}%"></u></i></li>`).join('')}</ul></section>`}}
