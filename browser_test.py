@@ -165,14 +165,16 @@ def grow(browser):
     def library(route):
         asked.append(route.request.url)
         if 'search.json' in route.request.url:
-            return route.fulfill(headers=head, content_type='application/json', body=json.dumps(dict(docs=[dict(title='QA', author_name=['QA <b>autor'], cover_i=5), dict(title='sin portada')])))
+            return route.fulfill(headers=head, content_type='application/json', body=json.dumps(dict(docs=[dict(key='/works/OL1W', title='QA', author_name=['QA <b>autor'], cover_i=5), dict(title='sin portada')])))
+        if 'editions.json' in route.request.url:
+            return route.fulfill(headers=head, content_type='application/json', body=json.dumps(dict(entries=[dict(title='QA es', covers=[7], languages=[dict(key='/languages/spa')]), dict(title='QA en', covers=[8], languages=[dict(key='/languages/eng')])])))
         route.fulfill(headers=head, content_type='image/png', body=png)
     context.route(re.compile(r'https://(covers\.)?openlibrary\.org/'), library)
     enter(page, OLD); import_setup(page); go(page, 'crecer'); layout(page, 'libros vacío')
     # Libro con portada buscada, terminado y contado en la meta
     page.locator('header [data-act=book]').click(); layout(page, 'libro'); page.locator('[data-act=coverSearch]').click(); expect(page.locator('#coverinfo')).to_contain_text('título')
-    page.locator('#btitle').fill('QA libro <i>'); page.locator('[data-act=coverSearch]').click(); page.locator('#coverlist button').click(); expect(page.locator('#bauthor')).to_have_value('QA <b>autor'); expect(page.locator('#coverbox img')).to_have_count(1)
-    page.locator('#bookform button.primary').click(); wait(page, "s.books[0]?.cover?.startsWith('data:image/jpeg') && storeOK"); assert len(asked) == 2, asked
+    page.locator('#btitle').fill('QA libro <i>'); page.locator('[data-act=coverSearch]').click(); expect(page.locator('#coverlist button')).to_have_count(2); page.locator('#coverlist button').first.click(); expect(page.locator('#bauthor')).to_have_value('QA <b>autor'); expect(page.locator('#coverbox img')).to_have_count(1)
+    page.locator('#bookform button.primary').click(); wait(page, "s.books[0]?.cover?.startsWith('data:image/jpeg') && storeOK"); assert len(asked) == 4 and not any('/id/8-' in u for u in asked), asked
     expect(page.locator('.reading')).to_contain_text('QA libro <i>'); wait(page, "$('.reading img').complete && $('.reading img').naturalWidth===150"); layout(page, 'leyendo')
     page.locator('[data-act=bookDone]').click(); page.locator('#brating').select_option('4'); page.locator('#bookform button.primary').click(); wait(page, "s.books[0].status==='leido' && s.books[0].end===day() && s.books[0].cover && total('book',day().slice(0,4))===1"); expect(page.locator('.shelf')).to_contain_text('★★★★'); layout(page, 'estantería')
     page.locator('#coverFile').evaluate('0'); page.locator('header [data-act=book]').click(); page.locator('#btitle').fill('QA foto'); page.locator('#coverFile').set_input_files([dict(name='f.png', mimeType='image/png', buffer=png)]); expect(page.locator('#coverinfo')).to_contain_text('Portada lista'); page.locator('#bookform button.primary').click(); wait(page, 's.books.length===2 && !!s.books[1].cover')

@@ -30,12 +30,17 @@ function setCover(data){if((lastCipher||'').length>2_300_000)throw Error('Casi n
 const coverInfo=t=>{const x=$('#coverinfo');if(x)x.textContent=t};
 async function coverPhoto(file){try{setCover(await shrinkCover(file));coverInfo('Portada lista. Recuerda guardar.')}catch(e){coverInfo(e.message||'No se ha podido leer la imagen.')}}
 async function coverGet(id,size){const r=await fetch(`https://covers.openlibrary.org/b/id/${id}-${size}.jpg`,{credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Error();return shrinkCover(await r.blob())}
+/** El buscador enseña la portada original: aquí se buscan las de las ediciones en español. */
+async function spanishCovers(d){
+  if(!/^\/works\/OL\d+W$/.test(d.key||''))return [];
+  try{const r=await fetch(`https://openlibrary.org${d.key}/editions.json?limit=200`,{credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)return [];
+    return (await r.json()).entries.filter(e=>e.languages?.some(l=>l.key==='/languages/spa')&&e.covers?.[0]>0).slice(0,4).map(e=>({title:e.title,author_name:d.author_name,cover_i:e.covers[0]}))}catch{return []}}
 async function coverSearch(){
   const t=$('#btitle').value.trim(),a=$('#bauthor').value.trim(),box=$('#coverlist');if(!t){coverInfo('Escribe antes el título.');return}
   box.replaceChildren();coverInfo('Buscando…');
   try{
-    const q=new URLSearchParams({title:t,...(a?{author:a}:{}),fields:'title,author_name,cover_i',limit:'12',lang:'es'}),r=await fetch('https://openlibrary.org/search.json?'+q,{credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Error();
-    const found=(await r.json()).docs.filter(d=>Number.isInteger(d.cover_i)&&d.cover_i>0).slice(0,6);if(box!==$('#coverlist'))return;
+    const q=new URLSearchParams({q:t+(a?' '+a:''),fields:'key,title,author_name,cover_i',limit:'12',lang:'es'}),r=await fetch('https://openlibrary.org/search.json?'+q,{credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Error();
+    const docs=(await r.json()).docs.filter(d=>Number.isInteger(d.cover_i)&&d.cover_i>0),seen=new Set(),found=[...(await Promise.all(docs.slice(0,2).map(spanishCovers))).flat().slice(0,5),...docs].filter(d=>!seen.has(d.cover_i)&&seen.add(d.cover_i)).slice(0,9);if(box!==$('#coverlist'))return;
     if(!found.length){coverInfo('No hay portada para ese título. Prueba con el título original o haz una foto.');return}
     coverInfo('Toca la portada correcta. Si no está tu edición, haz una foto.');
     await Promise.all(found.map(async d=>{try{const img=await coverGet(d.cover_i,'M'),li=document.createElement('li');if(box!==$('#coverlist'))return;li.innerHTML=`<button type="button" aria-label="${esc(d.title)}">${cover({cover:img})}<small>${esc(d.author_name?.[0]||'')}</small></button>`;li.firstChild.onclick=()=>{try{setCover(img);if(!$('#bauthor').value&&d.author_name?.[0])$('#bauthor').value=d.author_name[0].slice(0,160);box.replaceChildren();coverInfo('Portada lista. Recuerda guardar.')}catch(e){coverInfo(e.message)}};box.append(li)}catch{/* Esa portada no está disponible. */}}));
