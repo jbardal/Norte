@@ -62,6 +62,7 @@ document.addEventListener('change',async e=>{
   if(x.id==='scanFile'){const f=x.files[0];if(f)await scanPhoto(f);x.value='';return}
   if(x.dataset.mood){(s.mood[day()]??={})[x.dataset.mood]=Number(x.value);await save();return}
   if(x.dataset.book){const b=s.books.find(b=>b.id===x.dataset.book);if(b){b.progress=Number(x.value);await save()}return}
+  if(x.id==='lookdawn'){Look.set('dawn',x.checked);return}
   if(x.id==='looksize'){Look.set('size',Number(x.value));return}
   if(x.dataset.check){const d=x.dataset.date||day();(s.checks[d]??={})[x.dataset.check]=x.checked;await save();render();return}
   if(x.dataset.step){s.goals[x.dataset.id].steps.find(i=>i.id===x.dataset.step).done=x.checked;await save();render();sheetGoalView(x.dataset.id);return}
@@ -173,7 +174,7 @@ async function importData(file){
       const mode=await openModal({title:'Importar copia',text:'Combinar conserva lo que tienes y añade lo de la copia. Si algo existe en ambos sitios, se queda la versión de la copia.',submit:'Combinar',onSubmit:async()=>'merge'});if(!mode||!unlocked)return;
     }
     if(x.update&&x.plan&&s.plan)x.plan={...x.plan,...s.plan,race:x.plan.race,custom:{...(s.plan.custom||{}),...(x.plan.custom||{})}};
-    if(setup){const known=(list,item,...k)=>list.some(y=>k.every(p=>y[p]===item[p]));x.habitList=x.habitList.filter(h=>!known(s.habitList,h,'text')).map(h=>({...h,id:'h-'+newId()}));x.milestones=x.milestones.filter(m=>!known(s.milestones,m,'date','title')).map(m=>({...m,id:'d-'+newId()}));x.races=x.update?x.races.map(r=>({...r,id:(s.races.find(o=>o.id===r.id)||s.races.find(o=>o.name===r.name))?.id||r.id})):x.races.filter(r=>!known(s.races,r,'name'));x.tasks=x.tasks.filter(t=>!known(s.tasks,t,'date','text'));x.journal=x.journal.filter(j=>!known(s.journal,j,'text'))}
+    if(setup){const known=(list,item,...k)=>list.some(y=>k.every(p=>y[p]===item[p]));x.habitList=x.habitList.filter(h=>!known(s.habitList,h,'text')).map(h=>({...h,id:'h-'+newId()}));x.milestones=x.milestones.filter(m=>!known(s.milestones,m,'date','title')).map(m=>({...m,id:'d-'+newId()}));x.races=x.update?x.races.map(r=>{const o=s.races.find(o=>o.id===r.id)||s.races.find(o=>o.name===r.name);return {...o,...r,id:o?.id||r.id}}):x.races.filter(r=>!known(s.races,r,'name'));x.tasks=x.tasks.filter(t=>!known(s.tasks,t,'date','text'));x.journal=x.journal.filter(j=>!known(s.journal,j,'text'))}
     const before=s;s=normalize(mergeStates(s,x));if(!await save()){s=before;render();return}
     tab='hoy';const years=Object.keys(x.targetsByYear);if(years.length&&!Object.keys(targetsFor(targetYear)).length)targetYear=years.sort().at(-1);
     render();toast(setup?'Hoja de ruta incorporada':'Copia importada');

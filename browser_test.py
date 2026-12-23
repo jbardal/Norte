@@ -40,6 +40,8 @@ def enter(page, password):
         page.locator('#gateconfirm').fill(password)
     page.locator('#gateForm button').click()
     page.locator('main').wait_for(state='visible')
+    if page.locator('#dawn').count():
+        page.locator('#dawn').click(); expect(page.locator('#dawn')).to_have_count(0)
 
 
 def go(page, tab):
@@ -231,6 +233,12 @@ def grow(browser):
     for d in page.locator('details.more summary').all():
         d.click()
     expect(page.locator('main')).to_contain_text('3:55'); layout(page, 'plan abierto')
+    # Entrada y color por sección
+    go(page, 'hoy'); page.evaluate('dawn()'); expect(page.locator('#dawn em')).to_have_text(page.evaluate('dailyPick(day()).quote.text')); expect(page.locator('#dawn')).to_have_count(0, timeout=12000)
+    page.evaluate("Look.set('dawn',false);dawn()"); assert page.locator('#dawn').count() == 0; page.evaluate("Look.set('dawn',true)")
+    for x in ('hoy', 'objetivos', 'entreno', 'crecer', 'diario'):
+        go(page, x); layout(page, x)
+        assert (page.locator('.banner img').count() == 1) == (x != 'hoy')
     # Etapas y semana
     go(page, 'objetivos'); page.evaluate("s.targetsByYear[String(new Date().getFullYear()+1)]={km:2000};s.goals.carrera.steps=undefined;delete s.goals.carrera.steps;render()"); page.locator('[data-act=goalView]').first.click(); page.locator('[data-act=stepIdeas]').click(); wait(page, "s.goals.carrera.steps.length>=4 && s.goals.carrera.steps.some(x=>x.auto?.value===1000) && storeOK"); layout(page, 'etapas propuestas')
     page.locator('#steptext').fill('QA <b>etapa'); page.locator('#stepform button.primary').click(); wait(page, "s.goals.carrera.steps.some(x=>x.text==='QA <b>etapa')"); page.locator('[data-act=goalView]').first.click(); page.locator('#sheet label.check', has_text='QA <b>etapa').click(); wait(page, "s.goals.carrera.steps.find(x=>x.text==='QA <b>etapa').done===true && storeOK"); expect(page.locator('#sheet .steps i.on')).to_have_count(1)

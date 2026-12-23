@@ -26,7 +26,7 @@ const goalData=k=>{const t=templateOf(k),g=s.goals[k]||{};return {key:k,title:g.
 const goalList=()=>Object.keys(s.goals).map(goalData);
 
 let tab='hoy',metricShown='km',yearShown=String(new Date().getFullYear()),targetYear=yearShown,diaryView='diario',onboarding=false;
-function resetViews(){weekBack=0;factor='';raceFind=false;findKm=findWhere=findMonth='';splitGoal='sec';splitMode='igual';tab='hoy';diaryView='diario';trainView='panel';moreRuns=6;growView='libros';simMonthly=null;coverDraft=null;clearInterval(talkTimer);onboarding=false;$('#view').replaceChildren();closeSheet();$('#importFile').value='';$('#trainingFile').value='';$('#toast').style.display='none';$('#toast').replaceChildren();undo=null}
+function resetViews(){$('#dawn')?.remove();Look.area('');weekBack=0;factor='';raceFind=false;findKm=findWhere=findMonth='';splitGoal='sec';splitMode='igual';tab='hoy';diaryView='diario';trainView='panel';moreRuns=6;growView='libros';simMonthly=null;coverDraft=null;clearInterval(talkTimer);onboarding=false;$('#view').replaceChildren();closeSheet();$('#importFile').value='';$('#trainingFile').value='';$('#toast').style.display='none';$('#toast').replaceChildren();undo=null}
 function showApp(on){for(const q of ['main','nav','#fab'])$(q).hidden=!on}
 
 const runs=()=>[...s.activities.filter(a=>a.sport==='run'),...s.logs.filter(l=>l.type==='km').map(l=>({id:l.id,date:l.date,km:l.value,sec:0,sport:'run',log:true}))];
@@ -41,14 +41,16 @@ const inYear=(type,y)=>series(type).filter(x=>x.date.startsWith(y)&&x.date<=day(
 const total=(type,y)=>{const l=inYear(type,y),t=l.reduce((a,x)=>a+x.value,0);return M[type][2]?(l.length?t/l.length:null):t};
 const targetsFor=y=>Object.fromEntries(Object.entries(s.targetsByYear[y]||{}).filter(([k])=>!RETIRED.has(k)));
 
+// «0,2 libros por semana» no dice nada: mejor «uno cada 5 semanas»
+const pace=(x,unit)=>['libros','sesiones'].includes(unit)&&x>0&&x<.8?`${unit==='libros'?'uno':'una'} cada ${plural(Math.round(1/x),'semana','semanas')}`:`${fmt(x)} ${unit} por semana`;
 function rumbo(type,y,title=true){
   const target=targetsFor(y)[type],[label,unit]=M[type],done=total(type,y),p=Training.yearProgress(done,target,y,day());
   let text;
-  if(p.state==='future')text=`Empieza ${p.starts===1?'mañana':`en ${p.starts} días`}. Serán unos ${fmt(target/(365.25/7))} ${unit} por semana.`;
+  if(p.state==='future')text=`Empieza ${p.starts===1?'mañana':`en ${p.starts} días`}. Serán ${pace(target/(365.25/7),unit)}.`;
   else if(done>=target)text='<span class="ok">Meta conseguida.</span>';
   else if(p.state==='closed')text=`El año terminó con el ${fmt(p.percent,0)} % de la meta.`;
   else if(p.weekly>2*target/(365.25/7))text=`Faltan ${fmt(target-done)} ${unit} y queda poco año. Puedes ajustar la meta o darla por cerrada.`;
-  else text=(p.delta>=0?`<span class="ok">${fmt(p.delta)} ${unit} por delante</span> de tu ritmo.`:`${fmt(-p.delta)} ${unit} por detrás de tu ritmo.`)+` Necesitas ${fmt(p.weekly)} ${unit} por semana.`;
+  else text=(p.delta>=0?`<span class="ok">${fmt(p.delta)} ${unit} por delante</span> de tu ritmo.`:`${fmt(-p.delta)} ${unit} por detrás de tu ritmo.`)+` Necesitas ${pace(p.weekly,unit)}.`;
   return `<div class="rumbo">${title?`<div class="title"><h3>${label}</h3><span class="num soft">${p.state==='future'?'':fmt(done)+' de '}${fmt(target)} ${unit}</span></div>`:''}
   <div class="track" role="img" aria-label="${label}: ${fmt(done)} de ${fmt(target)} ${unit}${p.state==='active'?`; hoy tocaría ir por ${fmt(p.expected)}`:''}"><i style="width:${Math.min(100,done/target*100)}%"></i>${p.state==='active'?`<b style="left:${p.marker}%"></b>`:''}</div>
   <p class="soft">${text}</p></div>`;
@@ -62,12 +64,14 @@ function moodChart(){
   const l=Object.entries(s.mood).filter(([d,m])=>d>Training.addDays(day(),-30)&&(m.mood||m.energy)).sort((a,b)=>a[0].localeCompare(b[0]));if(l.length<3)return '';
   const by=new Map(l),tip=d=>{const m=by.get(d);return `${nice(d)}: ${[m.mood&&`ánimo ${m.mood}`,m.energy&&`energía ${m.energy}`].filter(Boolean).join(', ')}`},pts=k=>l.filter(x=>x[1][k]).map(x=>[x[0],x[1][k]]);
   return Charts.card('Tu último mes','De 1 a 10.',tip(l.at(-1)[0]),Charts.time({series:[{color:'s1',points:pts('mood')},{color:'s2',points:pts('energy')}],zero:true,cap:10,H:160,format:x=>fmt(x,0),tip,label:`Ánimo y energía de ${l.length} días`}),[['Día','Ánimo','Energía'],l.slice().reverse().map(([d,m])=>[nice(d),m.mood||'',m.energy||''])],Charts.legend([['s1','Ánimo'],['s2','Energía']]))}
-function lookBlock(){const v=Look.value;return `<h2>Aspecto</h2><div class="fonts" role="group" aria-label="Tipo de letra">${Look.FONTS.map(([k,l,d])=>`<button data-act="font" data-id="${k}" data-sample="${k}" aria-pressed="${v.font===k}"><b>Aa</b><span>${l}</span></button>`).join('')}</div><p class="soft" style="margin-top:8px">${Look.FONTS.find(f=>f[0]===v.font)[2]}.</p>${slider('looksize','Tamaño del texto',v.size,90,120,5,v.size+' %')}<div class="seg" style="margin:18px 0 0">${Look.THEMES.map(([k,l])=>`<button data-act="theme" data-id="${k}" aria-pressed="${v.theme===k}">${l}</button>`).join('')}</div>`}
+function lookBlock(){const v=Look.value;return `<h2>Aspecto</h2><div class="fonts" role="group" aria-label="Tipo de letra">${Look.FONTS.map(([k,l,d])=>`<button data-act="font" data-id="${k}" data-sample="${k}" aria-pressed="${v.font===k}"><b>Aa</b><span>${l}</span></button>`).join('')}</div><p class="soft" style="margin-top:8px">${Look.FONTS.find(f=>f[0]===v.font)[2]}.</p>${slider('looksize','Tamaño del texto',v.size,90,120,5,v.size+' %')}<div class="seg" style="margin:18px 0 0">${Look.THEMES.map(([k,l])=>`<button data-act="theme" data-id="${k}" aria-pressed="${v.theme===k}">${l}</button>`).join('')}</div><label class="line check" style="margin-top:14px"><input type="checkbox" id="lookdawn" ${v.dawn?'checked':''}><i></i><span class="grow"><span>Frase del día al entrar</span></span></label>`}
 function sheetQuote(id){
   const q=QUOTES.find(x=>x.id===id)||QUOTES[0],saved=s.quotes.includes(q.id),others=s.quotes.filter(x=>x!==q.id).map(x=>QUOTES.find(y=>y.id===x)).filter(Boolean);
   openSheet(q.author,`<blockquote class="quote"><p>${esc(q.text)}</p><footer>${esc(q.work)}</footer></blockquote><div class="try"><h3>Para hoy</h3><p>${esc(q.today)}</p></div><div class="actions"><button class="primary" data-act="quoteSave" data-id="${q.id}">${saved?'Quitar de guardadas':'Guardar'}</button><button data-act="quoteWrite" data-id="${q.id}">Escribir sobre ella</button>${navigator.share?`<button data-act="quoteShare" data-id="${q.id}">Compartir</button>`:''}</div>${others.length?`<h3 style="margin-top:26px">Tus citas guardadas</h3><ul class="list" style="margin-top:10px">${others.map(x=>`<li><button class="line" data-act="quote" data-id="${x.id}"><span class="grow">${esc(x.text)}<br><span class="soft">${esc(x.author)}</span></span></button></li>`).join('')}</ul>`:''}`)}
 function tipRow(){const k=dayNumber()%2?'ingles':'hablar',list=k==='ingles'?ENGLISH:SPEAKING,x=list[(dayNumber()*7)%list.length];return `<section class="block"><button class="line tiprow" data-act="grow" data-id="${k}"><span class="grow"><span class="soft">${k==='ingles'?'Inglés':'Hablar mejor'}, un minuto</span><h3>${esc(x[0])}</h3></span>${svg('<path d="M9 5l7 7-7 7"/>')}</button></section>`}
-const heading=(title,sub,button='')=>`<header class="top"><div><h1>${title}</h1>${sub?`<p class="soft">${sub}</p>`:''}</div>${button}</header>`;
+// Foto de cabecera de cada sección
+const BANNER={Objetivos:'05',Entreno:'16',Crecer:'03',Diario:'14'};
+const heading=(title,sub,button='')=>`<header class="top ${BANNER[title]?'banner':''}">${BANNER[title]?`<img src="photos/${BANNER[title]}.jpg" alt="">`:''}<div><h1>${title}</h1>${sub?`<p class="soft">${sub}</p>`:''}</div>${button}</header>`;
 const discard=(kind,id,label)=>`<button class="icon quiet" data-act="remove" data-kind="${kind}" data-id="${esc(id)}" aria-label="Eliminar ${esc(label)}">${svg('<path d="M6 6l12 12M18 6L6 18"/>')}</button>`;
 const options=(list,sel)=>list.map(([v,l])=>`<option value="${esc(v)}" ${String(v)===String(sel)?'selected':''}>${esc(l)}</option>`).join('');
 
@@ -96,7 +100,7 @@ function viewGoals(){
   const goals=goalList(),y=targetYear,active=Object.keys(targetsFor(y)),dates=s.milestones.slice().sort((a,b)=>a.date.localeCompare(b.date));
   const groups=CATEGORIES.map(c=>[c,goals.filter(g=>(CATEGORIES.includes(g.category)?g.category:'Otros')===c)]).filter(([,l])=>l.length);
   return heading('Objetivos',goals.length?plural(goals.filter(g=>g.status==='En curso').length,'objetivo en curso','objetivos en curso'):'',`<button data-act="newGoal">Añadir</button>`)+
-  (groups.length?groups.map(([c,l],i)=>`<section class="${i?'block':''}"><h2 class="head">${c}</h2><ul class="list">${l.map(goalRow).join('')}</ul></section>`).join(''):'<p class="soft">Todavía no tienes objetivos. Añade el primero.</p>')+
+  (groups.length?groups.map(([c,l],i)=>`<section class="${i?'block':''}"><h2 class="head">${c}</h2><ul class="list cards">${l.map(goalRow).join('')}</ul></section>`).join(''):'<p class="soft">Todavía no tienes objetivos. Añade el primero.</p>')+
   `<section class="block"><div class="head"><h2>Metas de ${y}</h2><span><button class="plain" data-tab="progreso">Historial</button>&emsp;<button class="plain" data-act="targets">Editar</button></span></div>${active.length?active.map(k=>rumbo(k,y)).join(''):'<p class="soft">Pon una cifra anual a lo que quieras medir, por ejemplo kilómetros o libros.</p>'}</section>
   <section class="block"><div class="head"><h2>Fechas</h2><button class="plain" data-act="milestone">Añadir</button></div>${dates.length?`<ul class="list">${dates.map(m=>`<li class="line"><label class="line check grow"><input type="checkbox" data-close="${esc(m.id)}" ${s.closed[m.id]?'checked':''}><i></i><span class="grow"><span>${esc(m.title)}</span><br><span class="soft">${showDate(m.date)}, ${inDays(m.date)}</span></span></label>${discard('milestones',m.id,m.title)}</li>`).join('')}</ul>`:'<p class="soft">Apunta carreras, entregas o viajes con fecha.</p>'}</section>`}
 
@@ -169,12 +173,12 @@ function viewSettings(){return heading('Ajustes','',`<button data-tab="hoy">List
   <section class="block"><h2>Entrenamientos</h2><p class="soft" style="margin-top:6px">Importa FIT, TCX, GPX o el activities.csv de Strava. Puedes repetir la importación: los duplicados se descartan.</p><div class="actions"><button data-act="importTraining">Importar archivos</button></div></section>
   <section class="block"><h2>COROS</h2>${s.coros?.access?`<p class="soft" style="margin-top:6px">Conectado. Tienes ${plural(s.activities.filter(a=>a.source==='coros').length,'entrenamiento','entrenamientos')}, ${plural(s.logs.filter(l=>/^coros/.test(l.id)).length,'noche','noches')} y ${plural(Object.keys(s.coros.days||{}).length,'día','días')} con medidas. Se actualiza al abrir NORTE si ha pasado más de una hora.</p><div class="actions"><button data-act="corosReport">Informe técnico</button><button class="danger" data-act="corosOff">Desconectar</button></div>`:`<p class="soft" style="margin-top:6px">Recibe tus entrenamientos, sueño y recuperación sin importar archivos.</p><div class="actions"><button data-act="corosInfo">Conectar COROS</button></div>`}</section>
   <section class="block"><h2>Avisos en el calendario</h2><p class="soft" style="margin-top:6px">Descarga dos avisos que se repiten y ábrelos con Calendario.</p><form id="reminderform"><div class="two"><div><label for="dailytime">Cada día</label><input id="dailytime" name="dailytime" type="time" value="20:00" required></div><div><label for="monthlytime">Día 1 de cada mes</label><input id="monthlytime" name="monthlytime" type="time" value="19:00" required></div></div><p class="error" role="status"></p><button>Descargar avisos</button></form></section>
-  <p class="soft" style="margin-top:36px">NORTE 1.8. Sin rastreadores ni servidores propios. Solo se conecta con COROS si tú lo activas y con Open Library al buscar un libro. Fotos de dominio público o CC0 de Wikimedia Commons, la mayoría de parques nacionales de Estados Unidos. Letra Alegreya, de Huerta Tipográfica, con licencia OFL.</p>`}
+  <p class="soft" style="margin-top:36px">NORTE 1.9. Sin rastreadores ni servidores propios. Solo se conecta con COROS si tú lo activas y con Open Library al buscar un libro. Fotos de dominio público o CC0 de Wikimedia Commons, la mayoría de parques nacionales de Estados Unidos. Letra Alegreya, de Huerta Tipográfica, con licencia OFL.</p>`}
 function backupDue(){if(!s.logs.length&&!s.journal.length&&!s.activities.length&&!Object.keys(s.goals).length)return false;return !s.lastExport||daysTo(s.lastExport)<-30}
 
 const VIEWS={hoy:viewToday,objetivos:viewGoals,entreno:viewTraining,progreso:viewProgress,crecer:viewGrow,diario:viewDiary,ajustes:viewSettings};
 function render(){
-  if(!unlocked)return;
+  if(!unlocked)return;Look.area({objetivos:'objetivos',progreso:'objetivos',crecer:'crecer',diario:'diario'}[tab]||'');
   const empty=!Object.keys(s.goals).length&&!s.logs.length&&!s.journal.length&&!s.activities.length&&!s.tasks.length&&!s.habitList.length&&!onboarding;
   $('nav').innerHTML=TABS.map(([k,l])=>`<button data-tab="${k}" ${k===tab||k==='objetivos'&&tab==='progreso'?'aria-current="page"':''}>${ICON[k]}<span>${l}</span></button>`).join('');
   $('#fab').innerHTML=ICON.plus;$('nav').hidden=empty;$('#fab').hidden=empty||!['hoy','entreno'].includes(tab);

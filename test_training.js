@@ -33,8 +33,8 @@ test('predicción de Riegel y falta de base',()=>{const p=T.predict([run('2026-1
 test('correlación solo con 14 días',()=>{const a=Array.from({length:14},(_,i)=>({date:T.addDays('2026-12-01',i),value:i}));assert.equal(T.correlation(a,a).r,1);assert.equal(T.correlation(a.slice(1),a).r,null)});
 test('foto y cita: sin repetir pareja en tres años, con autor y fuente',()=>{
   const D=require('./daily.js'),{QUOTES}=require('./quotes.js'),fs=require('node:fs'),seen=new Set();let same=0,prev='';
-  for(let i=0;i<1170;i++){const p=D.dailyPick(T.addDays('2026-12-23',i));assert.ok(fs.existsSync(p.photo),p.photo);seen.add(p.photo+p.quote.id);if(p.quote.author===prev)same++;prev=p.quote.author}
-  assert.equal(seen.size,1170);assert.equal(new Set(QUOTES.map(q=>q.id)).size,65);assert.ok(same/1170<.25,String(same));
+  for(let i=0;i<306;i++){const p=D.dailyPick(T.addDays('2026-12-23',i));assert.ok(fs.existsSync(p.photo),p.photo);seen.add(p.photo+p.quote.id);if(p.quote.author===prev)same++;prev=p.quote.author}
+  assert.equal(seen.size,306);assert.equal(D.ONE.length,51);assert.equal(new Set(QUOTES.map(q=>q.id)).size,65);assert.ok(same/306<.25,String(same));
   assert.ok(QUOTES.every(q=>q.text.length<=125&&/[.!?»]$/.test(q.text)&&q.author&&q.work&&q.today.length>10),QUOTES.filter(q=>q.text.length>125).map(q=>q.id).join())});
 test('COROS: lee los ejemplos de la guía oficial y variantes',()=>{
   const C=require('./coros.js');

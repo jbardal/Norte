@@ -1,4 +1,4 @@
-const CACHE='norte-static-v18.0';
+const CACHE='norte-static-v19.0';
 const CORE=['./','./index.html','./app.css','./look.js','./vault.js','./quotes.js','./fonts/alegreya.woff','./fonts/alegreya-italica.woff','./storage.js','./training.js','./session.js','./coros.js','./daily.js','./charts.js','./insights.js','./tips.js','./plan.js','./racebook.js','./review.js','./grow.js','./barcode.js','./views.js','./app.js','./gate.js','./manifest.json','./icon.svg','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE.map(p=>new Request(p,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE&&(k.startsWith('norte-static-')||k.startsWith('norte-v'))).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

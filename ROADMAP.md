@@ -52,3 +52,8 @@
 - Descanso y hábitos frente a metros por latido, corregidos por la forma de esas semanas. Exige 15 carreras y usa una prueba de permutación; «clara» es p < 0,01.
 - Objetivos con etapas; las de metas anuales se marcan solas.
 - Diseño: ritmos sin repetir en el plan, metas irrecuperables con mensaje claro y tarjetas sin huecos.
+
+## Entrada y color (1.9)
+
+- Al abrir, la foto y la frase del día a pantalla completa; se recogen hasta su sitio en Hoy. Se salta con un toque, respeta «reducir movimiento» y se puede desactivar en Ajustes.
+- Color y foto de cabecera por sección, con contraste mínimo de 4,5 en claro y oscuro. Tarjetas en Objetivos y Semana.
