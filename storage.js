@@ -3,7 +3,7 @@ const TYPES=new Set(['km','saving','book','sleep','phone','english','speech','gy
 function blankState(){return {version:1,checks:{},tasks:[],logs:[],journal:[],goals:{},closed:{},focus:{}}}
 function record(x){return x!==null&&typeof x==='object'&&!Array.isArray(x)}
 function validDate(x){if(typeof x!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(x))return false;const d=new Date(x+'T00:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===x&&x>='2000-01-01'&&x<='2100-12-31'}
-function validMetric(t,n){return TYPES.has(t)&&typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=({sleep:24,phone:1440}[t]??1e9)}
+function validMetric(t,n){return TYPES.has(t)&&typeof n==='number'&&Number.isFinite(n)&&n>=(t==='saving'?-1e9:0)&&n<=({sleep:24,phone:1440}[t]??1e9)}
 function validateState(x){if(!record(x)||x.version!==1||!['checks','goals','closed'].every(k=>record(x[k]))||!['tasks','logs','journal'].every(k=>Array.isArray(x[k])))throw Error('Formato inválido');if(x.focus!==undefined&&!record(x.focus))throw Error('Prioridades inválidas');if(!x.logs.every(l=>record(l)&&typeof l.id==='string'&&validDate(l.date)&&validMetric(l.type,l.value)))throw Error('Registros inválidos');if(!x.tasks.every(t=>record(t)&&typeof t.id==='string'&&typeof t.text==='string'&&validDate(t.date)))throw Error('Tareas inválidas');if(!x.journal.every(j=>record(j)&&typeof j.id==='string'&&typeof j.text==='string'&&validDate(j.date)))throw Error('Diario inválido');if(!Object.values(x.goals).every(g=>record(g)&&['title','desc','next','baseline','status'].every(k=>g[k]===undefined||typeof g[k]==='string')))throw Error('Objetivos inválidos');if(x.habits!==undefined&&(!Array.isArray(x.habits)||!x.habits.every(t=>typeof t==='string')))throw Error('Hábitos inválidos');if(x.deadlines!==undefined&&(!Array.isArray(x.deadlines)||!x.deadlines.every(t=>Array.isArray(t)&&t.length===2&&validDate(t[0])&&typeof t[1]==='string')))throw Error('Fechas inválidas');if(x.targets!==undefined&&(!record(x.targets)||!Object.entries(x.targets).every(([k,v])=>TYPES.has(k)&&typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=1e9)))throw Error('Metas inválidas');if(x.decisions!==undefined&&(!Array.isArray(x.decisions)||!x.decisions.every(d=>record(d)&&typeof d.id==='string'&&typeof d.title==='string'&&typeof d.reason==='string'&&validDate(d.review)&&typeof d.outcome==='string')))throw Error('Decisiones inválidas');if(x.targetsByYear!==undefined&&(!record(x.targetsByYear)||!Object.entries(x.targetsByYear).every(([y,g])=>/^20\d\d$/.test(y)&&record(g)&&Object.entries(g).every(([k,v])=>TYPES.has(k)&&typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=1e9))))throw Error('Metas inválidas');if(x.drafts!==undefined&&(!record(x.drafts)||!Object.values(x.drafts).every(d=>record(d)&&Object.values(d).every(v=>typeof v==='string'))))throw Error('Borradores inválidos');if(x.lastExport!==undefined&&!validDate(x.lastExport))throw Error('Fecha de copia inválida');validateNew(x);return x}
 const STATUSES=['En curso','Pendiente','En pausa','Mantenimiento','Conseguido'],SPORT_IDS=['run','ride','swim','gym','hike','other'];
 function validateNew(x){
@@ -12,7 +12,10 @@ function validateNew(x){
   if(x.coros!==undefined&&(!record(x.coros)||(x.coros.base!==undefined&&!/^https:\/\/mcp(eu|us)\.coros\.com$/.test(x.coros.base))))throw Error('Conexión inválida');
   list('habitList',i=>text(i.text)&&optional(i.archived,v=>typeof v==='boolean'));
   list('milestones',i=>text(i.title)&&validDate(i.date));
-  list('races',i=>text(i.name)&&range(.1,1000)(i.km)&&(i.date===''||validDate(i.date))&&optional(i.sec,range(1,864000)));
+  list('races',i=>text(i.name)&&range(.1,1000)(i.km)&&(i.date===''||validDate(i.date))&&['sec','dream','result'].every(k=>optional(i[k],range(1,864000))));
+  list('books',i=>text(i.title)&&['leyendo','quiero','leido','dejado'].includes(i.status)&&['start','end'].every(k=>optional(i[k],v=>v===''||validDate(v)))&&optional(i.rating,range(1,5))&&['author','note'].every(k=>optional(i[k],text))&&optional(i.cover,v=>text(v)&&v.length<80000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v)));
+  if(!optional(x.savingStart,range(-1e9,1e9)))throw Error('Ahorro inválido');
+  if(x.plan!==undefined&&!(record(x.plan)&&[5,6].includes(x.plan.days)&&range(5,250)(x.plan.km)&&validDate(x.plan.start)))throw Error('Plan inválido');
   list('activities',i=>validDate(i.date)&&SPORT_IDS.includes(i.sport)&&range(0,2000)(i.km)&&range(0,864000)(i.sec)&&optional(i.elev,range(0,20000))&&optional(i.hr,range(30,250))&&optional(i.effort,range(1,10))&&['name','note','source','start'].every(k=>optional(i[k],text)));
 }
 const KEY='norte.v1', VKEY='norte.secure.v1';let s=blankState(),storeOK=true,storageReadError=false,unreadableBackup=null;
@@ -22,7 +25,7 @@ function readLegacy(){s=blankState();try{const raw=localStorage.getItem(KEY);if(
 function normalize(state){state.focus??={};state.drafts??={};state.targetsByYear??=(state.targets?{2027:{...state.targets}}:{});delete state.kind;
   state.habitList??=(state.habits||[]).map((text,i)=>({id:'h'+i,text}));
   state.milestones??=(state.deadlines||[]).map(([date,title],i)=>({id:'d'+i,date,title}));
-  delete state.habits;delete state.deadlines;state.activities??=[];state.races??=[];state.decisions??=[];return state}
+  delete state.habits;delete state.deadlines;state.activities??=[];state.races??=[];state.decisions??=[];state.books??=[];return state}
 const RESCUE='norte.rescue.v1.';let savedCore='',pendingRescues=[],memoryRescues=[],dirtyDrafts=new Set();
 function core(state){const {drafts,...rest}=state;return JSON.stringify(rest)}
 function adopt(state,key,salt,raw){s=normalize(state);vaultKey=key;vaultSalt=salt;lastCipher=raw;savedCore=core(s);unlocked=true;storeOK=true;unreadableBackup=null}
@@ -102,9 +105,10 @@ async function findRescues(){
 function dropRescue({name,raw}){if(name)localStorage.removeItem(name);else memoryRescues=memoryRescues.filter(r=>r!==raw)}
 function mergeStates(base,extra){
   const out=structuredClone(base);
-  for(const k of ['tasks','logs','journal','decisions','activities','habitList','milestones','races']){if(!extra[k])continue;const map=new Map((out[k]||[]).map(x=>[x.id,x]));for(const x of extra[k])map.set(x.id,x);out[k]=[...map.values()]}
+  for(const k of ['tasks','logs','journal','decisions','activities','habitList','milestones','races','books']){if(!extra[k])continue;const map=new Map((out[k]||[]).map(x=>[x.id,x]));for(const x of extra[k])map.set(x.id,x);out[k]=[...map.values()]}
   const daily=new Map();out.logs=out.logs.filter(l=>{if(!['sleep','phone'].includes(l.type))return true;daily.set(l.type+l.date,l);return false}).concat([...daily.values()]);
   for(const k of ['goals','closed','focus','targets','drafts'])if(extra[k])out[k]={...out[k],...extra[k]};
+  for(const k of ['plan','savingStart'])if(extra[k]!==undefined)out[k]=extra[k];
   for(const k of ['checks','targetsByYear'])for(const [d,v] of Object.entries(extra[k]||{}))out[k][d]={...out[k][d],...v};
   return out;
 }

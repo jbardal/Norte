@@ -35,7 +35,7 @@ const Charts=(()=>{
   }
   /** Columnas, apiladas si hay varias partes. data: [{label,parts:[[color,valor]],tip}]. */
   function columns({data,label,format=String,every=1,H=180,ref}){
-    if(!data.length)return '';const W=width(),L=32,sums=data.map(d=>d.parts.reduce((a,p)=>a+p[1],0)),ts=ticks(0,Math.max(...sums,ref||0)||1),y=v=>10+(H-34)*(1-v/ts.at(-1)),slot=(W-L-4)/data.length,bw=Math.min(24,Math.max(3,slot-(slot>8?4:2)));
+    if(!data.length)return '';const W=width(),L=40,sums=data.map(d=>d.parts.reduce((a,p)=>a+p[1],0)),ts=ticks(0,Math.max(...sums,ref||0)||1),y=v=>10+(H-34)*(1-v/ts.at(-1)),slot=(W-L-4)/data.length,bw=Math.min(24,Math.max(3,slot-(slot>8?4:2)));
     let inside=grid(ts,y,W,L,format);const marks=[];
     data.forEach((d,i)=>{const cx=L+4+slot*(i+.5);let base=0;const parts=d.parts.filter(p=>p[1]>0);parts.forEach(([c,v],k)=>{const top=y(base+v),h=Math.max(1,y(base)-top-(k?2:0)),last=k===parts.length-1,r=last?Math.min(4,bw/2,h):0,x=cx-bw/2;inside+=`<path class="bar ${c}" d="M${n(x)} ${n(top+h)}V${n(top+r)}q0 ${-n(r)} ${n(r)} ${-n(r)}h${n(bw-2*r)}q${n(r)} 0 ${n(r)} ${n(r)}V${n(top+h)}z"/>`;base+=v});
       if(i%every===0)inside+=`<text class="tick" x="${n(cx)}" y="${H-4}" text-anchor="middle">${e(d.label)}</text>`;marks.push({x:cx,tip:d.tip})});

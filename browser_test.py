@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright, expect
 
 URL = os.environ.get('NORTE_URL', 'http://127.0.0.1:8765/')
 OLD, NEW = 'qa-local-test-only-password', 'qa-local-second-password'
-TABS = ('hoy', 'objetivos', 'entreno', 'progreso', 'diario')
+TABS = ('hoy', 'objetivos', 'entreno', 'crecer', 'diario')
 TODAY = date.today()
 ago = lambda n: (TODAY - timedelta(days=n)).isoformat()
 
@@ -143,14 +143,63 @@ def training(browser):
     gpx = page.evaluate("s.activities.find(a=>a.source==='gpx')"); assert abs(gpx['km'] - 6) < .1 and gpx['sec'] == 1800, gpx
     tcx = page.evaluate("s.activities.find(a=>a.source==='tcx')"); assert (tcx['km'], tcx['sec'], tcx['hr']) == (5, 1500, 150), tcx
     expect(page.locator('main')).to_contain_text('Para lograrlo necesitas ir a 4:00 /km'); expect(page.locator('main')).to_contain_text('Te faltan unos'); layout(page, 'entreno'); assert not page.evaluate('!!window.pwn')
+    page.locator('[data-act=train][data-id=resumen]').click()
     assert page.locator('.plot').count() >= 3 and page.locator('.plot.calendar .cell').count() > 100
     page.locator('.chart summary').first.click(); expect(page.locator('.chart table').first).to_be_visible(); layout(page, 'tabla')
     page.locator('[data-act=train][data-id=forma]').click(); expect(page.locator('main')).to_contain_text('Eficiencia'); assert page.locator('.plot .dot').count() >= 16; layout(page, 'forma')
     page.locator('[data-act=train][data-id=cuerpo]').click(); expect(page.locator('main')).to_contain_text('Aún no hay datos'); page.locator('[data-act=train][data-id=resumen]').click()
     up(('activities.csv', CSV)); expect(page.locator('#sheet')).to_contain_text('16 ya estaban'); page.locator('#sheet button.primary').click(); assert page.evaluate('s.activities.length') == 18
-    page.locator('main [data-kind=activities]').first.click(); wait(page, 's.activities.length===17'); page.locator('#toast button').click(); wait(page, 's.activities.length===18')
-    page.locator('header [data-act=importTraining]'); page.locator('.head [data-act=race]').click(); page.locator('#rdist').select_option('otra'); page.locator('#rname').fill('QA 15'); page.locator('#rkm').fill('15,5'); page.locator('#rtime').fill('1:10:00'); page.locator('#sheet button.primary').click(); wait(page, "s.races.some(r=>r.km===15.5&&r.sec===4200)")
+    page.locator('[data-act=train][data-id=resumen]').click(); page.locator('main [data-kind=activities]').first.click(); wait(page, 's.activities.length===17'); page.locator('#toast button').click(); wait(page, 's.activities.length===18')
+    page.locator('[data-act=train][data-id=plan]').click(); page.locator('.head [data-act=race]').click(); page.locator('#rdist').select_option('otra'); page.locator('#rname').fill('QA 15'); page.locator('#rkm').fill('15,5'); page.locator('#rtime').fill('1:10:00'); page.locator('#sheet button.primary').click(); wait(page, "s.races.some(r=>r.km===15.5&&r.sec===4200)")
     assert not errors, errors
+    context.close()
+
+
+def grow(browser):
+    """Plan, libros con portada, ahorro y consejos."""
+    context = browser.new_context(viewport=dict(width=390, height=844)); page = context.new_page(); errors = []; asked = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    png = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')
+    head = {'access-control-allow-origin': '*'}
+
+    def library(route):
+        asked.append(route.request.url)
+        if 'search.json' in route.request.url:
+            return route.fulfill(headers=head, content_type='application/json', body=json.dumps(dict(docs=[dict(title='QA', author_name=['QA <b>autor'], cover_i=5), dict(title='sin portada')])))
+        route.fulfill(headers=head, content_type='image/png', body=png)
+    context.route(re.compile(r'https://(covers\.)?openlibrary\.org/'), library)
+    enter(page, OLD); import_setup(page); go(page, 'crecer'); layout(page, 'libros vacío')
+    # Libro con portada buscada, terminado y contado en la meta
+    page.locator('header [data-act=book]').click(); layout(page, 'libro'); page.locator('[data-act=coverSearch]').click(); expect(page.locator('#coverinfo')).to_contain_text('título')
+    page.locator('#btitle').fill('QA libro <i>'); page.locator('[data-act=coverSearch]').click(); page.locator('#coverlist button').click(); expect(page.locator('#bauthor')).to_have_value('QA <b>autor'); expect(page.locator('#coverbox img')).to_have_count(1)
+    page.locator('#bookform button.primary').click(); wait(page, "s.books[0]?.cover?.startsWith('data:image/jpeg') && storeOK"); assert len(asked) == 2, asked
+    expect(page.locator('.reading')).to_contain_text('QA libro <i>'); wait(page, "$('.reading img').complete && $('.reading img').naturalWidth===150"); layout(page, 'leyendo')
+    page.locator('[data-act=bookDone]').click(); page.locator('#brating').select_option('4'); page.locator('#bookform button.primary').click(); wait(page, "s.books[0].status==='leido' && s.books[0].end===day() && s.books[0].cover && total('book',day().slice(0,4))===1"); expect(page.locator('.shelf')).to_contain_text('★★★★'); layout(page, 'estantería')
+    page.locator('#coverFile').evaluate('0'); page.locator('header [data-act=book]').click(); page.locator('#btitle').fill('QA foto'); page.locator('#coverFile').set_input_files([dict(name='f.png', mimeType='image/png', buffer=png)]); expect(page.locator('#coverinfo')).to_contain_text('Portada lista'); page.locator('#bookform button.primary').click(); wait(page, 's.books.length===2 && !!s.books[1].cover')
+    page.locator('.reading .bare').click(); page.locator('[data-act=bookRemove]').click(); wait(page, 's.books.length===1'); page.locator('#toast button').click(); wait(page, 's.books.length===2')
+    # Ahorro: aportar, retirar, saldo inicial y simulador
+    page.locator('[data-act=grow][data-id=ahorro]').click(); layout(page, 'ahorro vacío')
+    page.evaluate("s.targetsByYear[day().slice(0,4)]={saving:12000};0")
+    for amount, kind in (('1.750,50', 'He ahorrado'), ('250', 'He retirado')):
+        page.locator('header [data-act=money]').click(); page.get_by_text(kind).click(); page.locator('#mvalue').fill(amount); page.locator('#mnote').fill('QA <u>'); layout(page, 'apuntar'); page.locator('#moneyform button.primary').click()
+    wait(page, "total('saving',day().slice(0,4))===1500.5 && storeOK"); page.locator('[data-act=moneyStart]').click(); page.locator('#mstart').fill('10.000'); page.locator('#moneystart button.primary').click(); expect(page.locator('.big')).to_contain_text('11.500,5')
+    page.locator('#simform input').fill('1000'); page.locator('#simform button').click(); expect(page.locator('main')).to_contain_text('en 11 meses'); layout(page, 'ahorro')
+    # Consejos sin registro de sesiones
+    for tip in ('ingles', 'hablar'):
+        page.locator(f'[data-act=grow][data-id={tip}]').click(); first = page.locator('.tip h2').inner_text(); page.locator('[data-act=tip]').click(); assert page.locator('.tip h2').inner_text() != first and len(page.locator('.try p').inner_text()) > 15; layout(page, tip)
+    page.locator('details.more summary').click(); page.locator('[data-act=tipAt]').nth(3).click(); assert page.locator('.tip h2').inner_text() == page.evaluate('SPEAKING[3][0]')
+    page.locator('[data-act=talk]').click(); expect(page.locator('#clock')).to_have_text('0:59'); page.locator('[data-act=talk]').click(); expect(page.locator('#clock')).to_have_text('1:00')
+    go(page, 'hoy'); page.locator('.tiprow').click(); expect(page.locator('.tip')).to_have_count(1); assert not page.evaluate("[...LOGGABLE,...YEARLY].some(k=>k==='english'||k==='speech')")
+    # Plan
+    page.evaluate("s.races.push({id:'p',name:'QA pasada',km:21.0975,date:Training.addDays(day(),-10),result:5034});0"); go(page, 'entreno'); page.locator('[data-act=train][data-id=plan]').click() if page.locator('[data-act=train]').count() else None
+    page.evaluate("s.activities=Array.from({length:24},(_,i)=>({id:'q'+i,date:Training.addDays(day(),-2*i-1),sport:'run',km:10,sec:3000}));render()"); expect(page.locator('main')).to_contain_text('Carreras terminadas'); page.locator('[data-act=planSetup]').click(); assert int(page.locator('#plankm').input_value()) >= 30; page.locator('#plandays').select_option('6'); layout(page, 'crear plan'); page.locator('#planform button.primary').click()
+    expect(page.locator('.session')).to_have_count(14); expect(page.locator('main')).to_contain_text('opcional'); expect(page.locator('main')).to_contain_text('Sin datos de hoy' if False else 'Hoy'); layout(page, 'plan')
+    for d in page.locator('details.more summary').all():
+        d.click()
+    expect(page.locator('main')).to_contain_text('3:55'); layout(page, 'plan abierto')
+    page.locator('[data-act=race]', has_text='QA media').click(); page.locator('#rdream').fill('1:20:00'); page.locator('#sheet button.primary').click(); expect(page.locator('main')).to_contain_text('Para nota: 1:20:00')
+    lock(page); enter(page, OLD); assert page.evaluate("s.books.length===2 && s.plan.days===6 && s.savingStart===10000")
+    assert not page.evaluate('!!window.pwn') and not errors, errors
     context.close()
 
 
@@ -211,8 +260,8 @@ def coros(browser):
     wait(page, 's.coros?.last && s.activities.length===2 && storeOK'); toast(page, '2 entrenamientos nuevos')
     run = page.evaluate("s.activities.find(a=>a.id==='coros:111')"); assert (run['km'], run['sec'], run['hr'], run['elev'], run['date']) == (10, 3000, 151, 85, ago(3)), run
     assert page.evaluate("s.tasks.some(t=>t.text==='QA antes de salir') && series('sleep').at(-1).value===7.5 && s.activities.find(a=>a.id==='coros:222').sport==='gym'")
-    expect(page.locator('main')).to_contain_text('poco recuperado'); expect(page.locator('main')).to_contain_text('7 h 30 min'); layout(page, 'hoy con COROS')
-    page.locator('main [data-act=body]').click(); expect(page.locator('main')).to_contain_text('Recuperación'); expect(page.locator('main .chart')).to_have_count(2); layout(page, 'cuerpo')
+    go(page, 'hoy'); expect(page.locator('main')).not_to_contain_text('Recuperación'); go(page, 'entreno')
+    page.locator('[data-act=train][data-id=cuerpo]').click(); expect(page.locator('main')).to_contain_text('poco recuperado'); expect(page.locator('main')).to_contain_text('Recuperación'); expect(page.locator('main .chart')).to_have_count(2); layout(page, 'cuerpo')
     page.locator('.plot .hit').nth(12).dispatch_event('pointerdown'); page.locator('.plot').first.focus(); page.keyboard.press('ArrowRight'); expect(page.locator('.readout').first).to_contain_text('7 h 30 min')
     page.locator('[data-act=train][data-id=forma]').click(); expect(page.locator('main')).to_contain_text('1:31:20'); expect(page.locator('main')).to_contain_text('Según COROS'); layout(page, 'forma')
     page.locator('[data-act=train][data-id=resumen]').click(); layout(page, 'entreno con COROS')
@@ -287,6 +336,7 @@ with sync_playwright() as p:
         for width, scheme in ((320, 'light'), (390, 'dark'), (430, 'light')):
             print(name, width, scheme, flush=True); journey(browser, width, scheme)
         print(name, 'training', flush=True); training(browser)
+        print(name, 'crecer', flush=True); grow(browser)
         print(name, 'coros', flush=True); coros(browser)
         print(name, 'security', flush=True); security(browser)
         browser.close()

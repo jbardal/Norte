@@ -17,6 +17,8 @@ const Training=(()=>{
     return p.length===1?p[0]*60:p.length===2?p[0]*60+p[1]:p[0]*3600+p[1]*60+p[2];
   }
   function fmtTime(sec){sec=Math.round(sec);const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return h?`${h}:${pad(m)}:${pad(s)}`:`${m}:${pad(s)}`}
+  /** Ritmo para cumplir un tiempo: se redondea hacia el lado que sí llega. */
+  const goalPace=(sec,km)=>fmtPace(Math.floor(sec/km+.1));
   const fmtPace=secPerKm=>fmtTime(secPerKm)+' /km';
 
   const SPORTS=[['run',/run|carrera|correr|trail/i],['ride',/ride|bik|cycl|cicl|bici/i],['swim',/swim|nata/i],['gym',/weight|strength|workout|crossfit|training|fuerza|pesas|entrenamiento/i],['hike',/hik|walk|sender|camina|excurs|montañ/i]];
@@ -171,6 +173,6 @@ const Training=(()=>{
     for(const d of days){const p=x.get(d)-ax,q=y.get(d)-ay;xx+=p*p;yy+=q*q;xy+=p*q}
     return {n,r:xx&&yy?round(xy/Math.sqrt(xx*yy)):null};
   }
-  return {make,sportOf,parseTime,fmtTime,fmtPace,parseDate,fromCsv,fromXml,fromFit,readFile,merge,yearProgress,weeks,summary,predict,correlation,addDays,monday,localDay};
+  return {goalPace,make,sportOf,parseTime,fmtTime,fmtPace,parseDate,fromCsv,fromXml,fromFit,readFile,merge,yearProgress,weeks,summary,predict,correlation,addDays,monday,localDay};
 })();
 if(typeof module!=='undefined')module.exports=Training;

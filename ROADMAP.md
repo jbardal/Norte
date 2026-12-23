@@ -20,3 +20,10 @@
 - Entreno se divide en Resumen, Forma y Cuerpo. `charts.js` dibuja en SVG sin librerías; `insights.js` calcula.
 - Cada gráfica se lee tocándola o con las flechas del teclado, y tiene una tabla con los datos.
 - Las series diarias de recuperación, pulso, estrés, pasos y VFC dependen de formatos que la guía de COROS no muestra. Si no se reconocen, la gráfica no aparece.
+
+## Crecer y plan (1.4)
+
+- Hoy queda ligero: foto, prioridad, hábitos, tareas, un consejo y la próxima fecha. Lo deportivo vive en Entreno.
+- `grow.js`: libros con portada (Open Library o foto, reducida a 150 × 225 y cifrada), ahorro con meta y simulador, y consejos de inglés y oratoria (`tips.js`) sin registro de sesiones.
+- `plan.js`: ritmos con las fórmulas de Daniels y Gilbert, fases según la fecha de la carrera y semáforo diario. Orientativo.
+- Pendiente: enviar los entrenamientos al reloj. Hace falta el permiso de escritura y el esquema exacto de COROS.

@@ -1,0 +1,46 @@
+'use strict';
+// Consejos originales de NORTE. Oratoria: [título, consejo, reto]. Inglés: [título, consejo, frase, significado, reto].
+const SPEAKING=[
+['Empieza por el final','Di tu conclusión en la primera frase y dedica el resto a sostenerla. Quien escucha sabrá por qué le interesa.','Explica en un minuto un proyecto tuyo empezando por el resultado.'],
+['Una idea por intervención','Si das cinco mensajes, no recordarán ninguno. Elige uno y usa lo demás como apoyo.','Resume tu última reunión en una sola frase de menos de quince palabras.'],
+['Cambia la muletilla por silencio','Decir «eh» o «o sea» rellena un hueco que nadie más nota. Cierra la boca, respira y sigue.','Habla un minuto de tu fin de semana y calla cada vez que vaya a salir una muletilla.'],
+['Termina las frases','Muchas frases se apagan al final, justo donde va lo importante. Mantén la voz hasta el punto.','Lee en voz alta un párrafo y remarca la última palabra de cada frase.'],
+['Cuenta un caso','Una persona concreta con un problema concreto convence más que una generalidad.','Defiende una opinión con una historia real de menos de un minuto.'],
+['Baja la velocidad al llegar a lo clave','Cambiar de ritmo avisa de que algo importa. Rápido en el contexto, lento en el mensaje.','Explica qué haces en tu trabajo y di la frase central a mitad de velocidad.'],
+['Mira a una persona por idea','Barrer la sala con la vista parece nerviosismo. Acaba una frase con una persona y pasa a la siguiente.','En tu próxima conversación en grupo, mantén la mirada hasta terminar cada frase.'],
+['Prepara la primera frase','Los nervios suben al arrancar. Si te sabes la primera frase de memoria, el resto sale mejor.','Escribe y memoriza cómo empezarías una charla sobre lo que mejor conoces.'],
+['Tres partes y ya','Problema, propuesta y siguiente paso. Con esa estructura puedes improvisar casi cualquier intervención.','Propón un cambio en tu equipo con esas tres partes, en un minuto.'],
+['Números con tamaño','«Un 12 %» no dice nada. «Uno de cada ocho» se ve.','Coge un dato de tu trabajo y explícalo con una comparación cotidiana.'],
+['Responde primero, matiza después','Ante una pregunta, contesta sí, no o depende. Luego explica. Al revés parece que esquivas.','Pide a alguien tres preguntas incómodas y responde cada una con una palabra antes de razonar.'],
+['Repite la pregunta con tus palabras','Ganas unos segundos, compruebas que has entendido y todos la oyen.','Practica con: «Si te entiendo bien, preguntas si…».'],
+['Manos a la vista','Esconderlas transmite tensión. Déjalas a la altura del abdomen y muévelas cuando ayuden.','Grábate un minuto con el móvil y mira solo las manos, sin sonido.'],
+['Quita el «creo que» de más','Una duda honesta suma. Tres seguidas restan. Úsalo solo cuando de verdad dudes.','Repite tu última opinión sin «creo», «quizá» ni «un poco».'],
+['Escúchate a los dos días','Oír tu grabación enseguida solo incomoda. Con distancia detectas una cosa que mejorar.','Graba hoy un minuto y escúchalo pasado mañana. Apunta un solo cambio.'],
+['Explícaselo a un niño','Si no puedes decirlo sin jerga, quizá no lo tienes claro.','Explica qué es una hipoteca o la inteligencia artificial a alguien de diez años.'],
+['Cierra con una petición','Acaba diciendo qué quieres que pase: una decisión, una fecha o un nombre.','Termina tu próximo mensaje de voz con una petición concreta.'],
+['Discrepa sin chocar','Reconoce lo que compartes, señala el punto exacto en el que difieres y propón algo.','Lleva la contraria a una opinión que te guste usando esas tres partes.'],
+['Respira antes de hablar','Una inspiración lenta por la nariz baja el ritmo y mejora la voz. Nadie la percibe.','Haz tres respiraciones lentas antes de tu próxima llamada.'],
+['Improvisa a diario','La soltura sale de la repetición, no de leer sobre ella. Un minuto basta.','Abre un libro al azar, señala una palabra y habla de ella un minuto.']];
+const ENGLISH=[
+['Sin sujeto no hay frase','En español decimos «es difícil». En inglés hace falta «it».','It is hard to say.','Es difícil decirlo.','Di en voz alta cinco frases que empiecen por «It is…».'],
+['«Actually» no es «actualmente»','«Actually» significa «en realidad». Para «actualmente» usa «currently».','I am currently working on a new project.','Actualmente trabajo en un proyecto nuevo.','Cuenta en qué trabajas usando «currently» y corrige un malentendido con «actually».'],
+['Edad con «to be»','La edad no se tiene, se es. Y «years old» se dice entero o no se dice.','I am thirty years old.','Tengo treinta años.','Di tu edad y la de tres personas de tu familia.'],
+['«Make» y «do»','«Make» suele crear algo; «do» suele realizar una tarea. Apréndelos con su pareja.','We need to make a decision.','Tenemos que tomar una decisión.','Construye una frase con «make a mistake» y otra con «do some research».'],
+['La «s» de la tercera persona','Es el error más visible y el más fácil de arreglar.','She works from home and he goes to the office.','Ella trabaja desde casa y él va a la oficina.','Describe el día de un compañero en seis frases.'],
+['Pasado cerrado o que sigue abierto','Con fecha terminada, pasado simple. Si llega hasta hoy, «have» y participio.','I have run three times this week, but I did not run yesterday.','He corrido tres veces esta semana, pero ayer no.','Di dos cosas que has hecho este mes y dos que hiciste ayer.'],
+['Pide que repitan con soltura','Mejor una frase preparada que un «what?».','Sorry, could you say that again more slowly?','Perdona, ¿podrías repetirlo más despacio?','Repítela diez veces hasta que salga sin pensar.'],
+['Suaviza las peticiones','«I want» suena seco en el trabajo. «I would like» o «could you» abren puertas.','Could you send me the report by Friday?','¿Podrías enviarme el informe antes del viernes?','Convierte tres órdenes en peticiones con «could you».'],
+['La «e» que no existe','Las palabras con «s» y consonante no llevan una «e» delante: es «stop», no «estop».','Spain has strong sports teams.','España tiene equipos deportivos fuertes.','Alarga la «s» inicial: ssspain, ssstrong, sssports.'],
+['«Ship» o «sheep»','Una vocal corta y otra larga cambian la palabra. Exagera la larga al practicar.','I need to leave, but I live nearby.','Tengo que irme, pero vivo cerca.','Repite por parejas: live y leave, fill y feel, bit y beat.'],
+['«-ed» casi nunca suena «ed»','Solo se pronuncia la sílaba tras «t» o «d»: «wanted», «needed». En «worked» suena como «workt».','I worked, I called and I waited.','Trabajé, llamé y esperé.','Di en voz alta: asked, played, started, finished, decided.'],
+['Compra tiempo al hablar','Los nativos también dudan. Aprende dos frases para pensar sin callarte.','That is a good question. Let me think for a second.','Buena pregunta. Déjame pensar un segundo.','Úsala antes de responder a tres preguntas inventadas.'],
+['«Depend on», nunca «of»','Las preposiciones se aprenden pegadas al verbo.','It depends on the budget.','Depende del presupuesto.','Crea frases con «depend on», «listen to» y «think about».'],
+['«People» es plural','Aunque en español «la gente» sea singular.','People are more relaxed here.','La gente está más relajada aquí.','Describe tu ciudad con tres frases que empiecen por «People…».'],
+['No todo es «very»','Un adjetivo exacto suena mejor: «exhausted» en lugar de «very tired».','I was exhausted after the race.','Estaba agotado después de la carrera.','Busca alternativa a very big, very good y very cold.'],
+['Presenta un desacuerdo','Reconoce primero y matiza después.','I see your point, but I am not sure it will work.','Entiendo lo que dices, pero no estoy seguro de que funcione.','Lleva la contraria con educación a una idea en inglés.'],
+['Da tu opinión sin «I think» cada vez','Varía el arranque para no repetirte.','In my experience, simple plans work best.','Según mi experiencia, los planes sencillos funcionan mejor.','Da tres opiniones con tres arranques distintos.'],
+['Imita, no traduzcas','Escoge diez segundos de un vídeo y repítelos copiando ritmo y tono, aunque no entiendas todo.','I have been meaning to call you.','Llevo tiempo queriendo llamarte.','Repite la frase cinco veces, cada vez más parecida al audio.'],
+['«Since» y «for»','«Since» marca el inicio. «For», la duración.','I have lived here for ten years, since 2016.','Vivo aquí desde hace diez años, desde 2016.','Di cuánto llevas haciendo tres cosas, con las dos palabras.'],
+['Cuenta tu trabajo en 30 segundos','Es lo primero que te van a preguntar. Tenlo preparado.','I help my team turn data into decisions.','Ayudo a mi equipo a convertir datos en decisiones.','Escribe tu versión y dila en voz alta hasta no leerla.']];
+const TOPICS=['Un error del que aprendí','Por qué merece la pena madrugar','La mejor decisión de este año','Algo que casi todos hacen mal','Un sitio al que volvería','Qué haría con una hora más al día','Un libro que recomendaría','Cómo convencería a alguien de empezar a correr','Lo que cambiaría de mi trabajo','Una costumbre que quiero mantener','Para qué sirve aburrirse'];
+if(typeof module!=='undefined')module.exports={SPEAKING,ENGLISH,TOPICS};

@@ -15,10 +15,13 @@ async function removeItem(kind,id){
   const restore=undo;if(await save()){render();toast('Eliminado',true);undo=restore}else render();
 }
 const ACTIONS={
-  settings:()=>goTo('ajustes'),log:b=>sheetLog(b.dataset.type||(tab==='entreno'?'km':metricShown)),closeSheet,
+  settings:()=>goTo('ajustes'),grow(b){growView=b.dataset.id;tab==='crecer'?render():goTo('crecer')},tip(b){tipStep[b.dataset.id]++;render();window.scrollTo(0,0)},
+  tipAt(b){const k=b.dataset.id,n=(k==='ingles'?ENGLISH:SPEAKING).length;tipStep[k]=((Number(b.dataset.n)-dayNumber()*7)%n+n)%n||n;render();window.scrollTo(0,0)},say:b=>say(b.dataset.text),talk,
+  book:b=>sheetBook(b.dataset.id),bookDone:b=>sheetBook(b.dataset.id,'leido'),bookRemove(b){closeSheet();return removeItem('books',b.dataset.id)},coverSearch,coverPhoto:()=>$('#coverFile').click(),money:sheetMoney,moneyStart:sheetMoneyStart,planSetup:sheetPlan,
+  log:b=>b.dataset.type==='book'?sheetBook(null,'leido'):b.dataset.type==='saving'?sheetMoney():sheetLog(b.dataset.type||(tab==='entreno'?'km':metricShown)),closeSheet,
   editFocus(){viewToday.edit=true;render();viewToday.edit=false;$('#focusform input').focus()},
   goal:b=>sheetGoal(b.dataset.id),newGoal:()=>sheetGoal(),habits:sheetHabits,targets:sheetTargets,milestone:sheetMilestone,race:b=>sheetRace(b.dataset.id),
-  diary(b){diaryView=b.dataset.id;render()},train(b){trainView=b.dataset.id;render()},body(){trainView='cuerpo';goTo('entreno')},remove:b=>removeItem(b.dataset.kind,b.dataset.id),
+  diary(b){diaryView=b.dataset.id;render()},train(b){trainView=b.dataset.id;render()},remove:b=>removeItem(b.dataset.kind,b.dataset.id),
   async undo(){const f=undo;undo=null;if(!f)return;f();if($('#sheet').open&&$('.habitform'))sheetHabits();await commit('Recuperado')},
   corosInfo:sheetCoros,corosSync:()=>corosUpdate(),corosReport:sheetCorosReport,
   async corosConnect(b){b.disabled=true;const e=$('#sheet .error');e.textContent='Abriendo COROS…';try{await Coros.connect()}catch(err){e.textContent=err.message;b.disabled=false}},
@@ -43,6 +46,7 @@ document.addEventListener('change',async e=>{
   else if(x.id==='targetYear'){targetYear=x.value;sheetTargets();render()}
   else if(x.id==='rdist')$('#rcustom').hidden=x.value!=='otra';
   else if(x.id==='importFile'){const f=x.files[0];if(f)await importData(f);x.value=''}
+  else if(x.id==='coverFile'){const f=x.files[0];if(f)await coverPhoto(f);x.value=''}
   else if(x.id==='trainingFile'){const f=[...x.files];if(f.length)await importTraining(f);x.value=''}
 });
 
@@ -67,10 +71,16 @@ const FORMS={
   newgoal(v){need(v.title.trim(),'Ponle un nombre.');s.goals['g-'+newId()]={title:v.title.trim(),desc:v.desc,next:v.next,baseline:v.baseline,status:v.status,category:v.category};return 'Objetivo creado'},
   newhabit(v){need(v.text.trim(),'Escribe el hábito.');s.habitList.push({id:'h-'+newId(),text:v.text.trim()});return 'Hábito añadido'},
   habitform(v,f){s.habitList.find(h=>h.id===f.dataset.id).text=v.text.trim();return 'Hábito guardado'},
-  targetform(v){const t={};for(const k of YEARLY){if(!v[k]?.trim())continue;const n=decimal(v[k]);need(n>0&&n<=1e9,`Revisa la cifra de ${M[k][0].toLowerCase()}. Escríbela así: 21000 o 12,5.`);t[k]=n}s.targetsByYear[targetYear]=t;if(targetYear==='2027')s.targets=t;return 'Metas guardadas'},
+  targetform(v){const t={};for(const k of YEARLY){if(!v[k]?.trim())continue;const n=decimal(v[k]);need(n>0&&n<=1e9,`Revisa la cifra de ${M[k][0].toLowerCase()}. Escríbela así: 21000 o 12,5.`);t[k]=n}s.targetsByYear[targetYear]={...Object.fromEntries(Object.entries(s.targetsByYear[targetYear]||{}).filter(([k])=>RETIRED.has(k))),...t};if(targetYear==='2027')s.targets=t;return 'Metas guardadas'},
   milestoneform(v){need(v.title.trim()&&validDate(v.date),'Indica qué y cuándo.');s.milestones.push({id:'d-'+newId(),title:v.title.trim(),date:v.date});return 'Fecha guardada'},
   raceform(v,f){const km=v.dist==='otra'?decimal(v.km):Number(v.dist),sec=Training.parseTime(v.time);need(v.name.trim(),'Ponle un nombre.');need(km>=.1&&km<=1000,'Revisa los kilómetros.');need(!Number.isNaN(sec),'Escribe el tiempo como 45:30 o 1:32:10.');need(!sec||sec/km>=120,'Ese ritmo no parece posible.');
-    const r={id:f.dataset.id||newId(),name:v.name.trim(),km,date:v.date};if(sec)r.sec=sec;s.races=[...s.races.filter(x=>x.id!==r.id),r];return 'Carrera guardada'},
+    const extra={};for(const [k,t] of [['dream',v.dream],['result',v.result]]){const n=Training.parseTime(t);need(!Number.isNaN(n)&&(!n||n/km>=120),'Revisa los tiempos. Escríbelos como 45:30 o 1:32:10.');if(n)extra[k]=n}need(!extra.result||v.date&&v.date<=day(),'Para apuntar un resultado, indica la fecha de la carrera.');
+    const r={id:f.dataset.id||newId(),name:v.name.trim(),km,date:v.date,...extra};if(sec)r.sec=sec;s.races=[...s.races.filter(x=>x.id!==r.id),r];return 'Carrera guardada'},
+  bookform(v,f){need(v.title.trim(),'Escribe el título.');need(!v.start||!v.end||v.start<=v.end,'La fecha de fin es anterior a la de inicio.');const id=f.dataset.id||'b-'+newId(),b={id,title:v.title.trim(),author:v.author.trim(),status:v.status,start:v.start,end:v.status==='leido'?v.end||day():v.end,note:v.note.trim()};if(v.rating)b.rating=Number(v.rating);if(coverDraft)b.cover=coverDraft;s.books=[...s.books.filter(x=>x.id!==id),b];coverDraft=null;return 'Libro guardado'},
+  moneyform(v){const n=decimal(v.value);need(n>0&&n<=1e9,'Escribe una cantidad, por ejemplo 350 o 1.750,50.');need(validDate(v.date)&&v.date<=day(),'Elige una fecha de hoy o anterior.');const l={id:newId(),type:'saving',date:v.date,value:v.kind==='out'?-n:n};if(v.note.trim())l.note=v.note.trim();s.logs.push(l);return v.kind==='out'?'Retirada apuntada':'Ahorro apuntado'},
+  moneystart(v){if(!v.start.trim()){delete s.savingStart;return 'Saldo inicial quitado'}const n=decimal(v.start);need(Number.isFinite(n)&&n<=1e9,'Escribe una cantidad, por ejemplo 12.000.');s.savingStart=n;return 'Saldo inicial guardado'},
+  simform(v){const n=decimal(v.monthly);if(!(n>0&&n<=1e9)){toast('Escribe una cantidad, por ejemplo 500.');return null}simMonthly=n;render();return null},
+  planform(v){const km=decimal(v.km);need(km>=5&&km<=250,'Indica entre 5 y 250 km por semana.');const m=Training.monday(day()),cfg={days:Number(v.days),km,start:m};if(v.race)cfg.race=v.race;if(Plan.phase(cfg,null,s.races,m)==='recuperacion')cfg.start=Training.addDays(m,7);if(s.plan?.km===km)cfg.start=s.plan.start;s.plan=cfg;return 'Plan listo'},
   journalform(v){need(v.text.trim(),'Escribe algo antes de guardar.');s.journal.push({id:newId(),date:day(),type:'Reflexión',text:v.text.trim(),next:v.next.trim()});return 'Entrada guardada'},
   reviewform(v){need(v.text.trim(),'Escribe algo antes de guardar.');s.journal.push({id:newId(),date:day(),type:'Balance semanal',text:v.text.trim(),next:v.next.trim()});return 'Revisión guardada en tu diario'},
   decisionform(v){need(v.title.trim()&&v.reason.trim()&&validDate(v.review)&&v.review>=day(),'Completa la decisión y elige una fecha futura.');s.decisions.push({id:newId(),title:v.title.trim(),reason:v.reason.trim(),review:v.review,outcome:''});return 'Decisión guardada'},
@@ -130,7 +140,7 @@ async function importData(file){
     if(hasData&&!setup){
       const mode=await openModal({title:'Importar copia',text:'Combinar conserva lo que tienes y añade lo de la copia. Si algo existe en ambos sitios, se queda la versión de la copia.',submit:'Combinar',onSubmit:async()=>'merge'});if(!mode||!unlocked)return;
     }
-    if(setup){const known=(list,item,...k)=>list.some(y=>k.every(p=>y[p]===item[p]));x.habitList=x.habitList.filter(h=>!known(s.habitList,h,'text')).map(h=>({...h,id:'h-'+newId()}));x.milestones=x.milestones.filter(m=>!known(s.milestones,m,'date','title')).map(m=>({...m,id:'d-'+newId()}));x.races=x.races.filter(r=>!known(s.races,r,'name'));x.tasks=x.tasks.filter(t=>!known(s.tasks,t,'date','text'));x.journal=x.journal.filter(j=>!known(s.journal,j,'text'))}
+    if(setup){const known=(list,item,...k)=>list.some(y=>k.every(p=>y[p]===item[p]));x.habitList=x.habitList.filter(h=>!known(s.habitList,h,'text')).map(h=>({...h,id:'h-'+newId()}));x.milestones=x.milestones.filter(m=>!known(s.milestones,m,'date','title')).map(m=>({...m,id:'d-'+newId()}));x.races=x.update?x.races.map(r=>({...r,id:s.races.find(o=>o.name===r.name)?.id||r.id})):x.races.filter(r=>!known(s.races,r,'name'));x.tasks=x.tasks.filter(t=>!known(s.tasks,t,'date','text'));x.journal=x.journal.filter(j=>!known(s.journal,j,'text'))}
     const before=s;s=normalize(mergeStates(s,x));if(!await save()){s=before;render();return}
     tab='hoy';const years=Object.keys(x.targetsByYear);if(years.length&&!Object.keys(targetsFor(targetYear)).length)targetYear=years.sort().at(-1);
     render();toast(setup?'Hoja de ruta incorporada':'Copia importada');

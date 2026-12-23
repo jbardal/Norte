@@ -152,6 +152,34 @@ label{display:block;font-size:15px;font-weight:600;margin:16px 0 6px}
 .tiles .soft{font-size:14px;margin-top:2px}
 .says{margin-bottom:30px}.says ul{list-style:none;margin:10px 0 0;padding:0}
 .says li{border-left:4px solid var(--fiordo);padding:3px 0 3px 14px;margin-top:12px}.says li.warn{border-color:var(--norte)}
+/* Crecer y plan */
+.more{margin-top:16px}.more>summary{color:var(--fiordo);font-weight:650;min-height:46px;display:flex;align-items:center;cursor:pointer;list-style:none}
+.more>summary::-webkit-details-marker{display:none}.more>summary::after{content:'';flex:none;width:8px;height:8px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg);margin:-4px 0 0 10px}.more[open]>summary::after{transform:rotate(225deg);margin-top:4px}
+.cover{display:grid;place-items:center;aspect-ratio:2/3;width:100%;border-radius:4px 9px 9px 4px;overflow:hidden;background:#1B5A7D;color:#fff;box-shadow:0 8px 16px -10px #071a29cc}
+.cover img{width:100%;height:100%;object-fit:cover;display:block}.cover>span{padding:8px;font:700 13px/1.2 var(--titulo);text-align:center;overflow-wrap:anywhere;max-height:100%;overflow:hidden}
+.cover.big{width:112px}
+.shelf{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:18px 14px}
+.shelf button,.bare{background:none;padding:0;border-radius:9px;display:block;width:100%;min-height:0;text-align:center}.bare{width:auto}
+.shelf small{display:block;margin-top:6px;font-size:13px;color:var(--bruma);font-weight:500}
+.shelf:empty{display:none}
+.reading{display:flex;gap:18px;align-items:center;background:var(--placa);border-radius:22px;padding:18px;margin-bottom:16px}
+.reading>div{flex:1;min-width:0}.reading h2{overflow-wrap:anywhere}.reading .primary{margin-top:14px}
+.bookhead{display:flex;gap:16px}.bookhead .grow{flex:1;min-width:0}
+button.inlinebtn{min-height:44px;padding:0;font-size:15px}
+.tip h2{font-size:28px;margin:4px 0 12px}
+.tip blockquote{margin:20px 0;padding:18px;background:var(--placa);border-radius:22px}
+.tip blockquote p{font:700 21px/1.3 var(--titulo)}.tip footer{color:var(--bruma);margin:6px 0 12px}
+.try{border-left:4px solid var(--fiordo);padding:3px 0 3px 14px;margin:20px 0}
+.tip .primary{width:100%}
+.talk .big{margin:10px 0}
+.line.tiprow{background:var(--placa);border-radius:22px;padding:14px 18px}.tiprow svg{color:var(--bruma)}
+.light{display:flex;gap:16px;align-items:center}.light>i{flex:none;width:34px;height:34px;border-radius:50%;background:var(--bruma);border:7px solid var(--nieve)}
+.light.green>i{background:var(--bosque)}.light.amber>i{background:#E0982B}.light.red>i{background:var(--norte)}
+.now h2{margin:4px 0 6px}
+.session .when{flex:none;width:38px;text-align:center;font-size:13px;color:var(--bruma)}.session .when b{display:block;font:750 20px var(--titulo);color:var(--tinta)}
+.session.rest h3{color:var(--bruma);font-weight:500}.session.today .when b{color:var(--fiordo)}.session h3 small{font-weight:500;color:var(--bruma)}
+.session .soft,.session .ok{display:block;font-size:15px}
+.session.hard h3::before,.session.race h3::before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--s2);margin-right:8px}
 /* Navegación */
 nav{position:fixed;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,1fr);padding:6px max(8px,calc(50vw - 320px)) calc(6px + env(safe-area-inset-bottom));background:var(--placa);border-top:1px solid var(--linea);z-index:5}
 nav button{background:none;color:var(--bruma);min-height:54px;padding:4px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600}

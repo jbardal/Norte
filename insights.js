@@ -38,7 +38,7 @@ const Insights=(()=>{
 })();
 if(typeof module!=='undefined')module.exports=Insights;
 
-let trainView='resumen';
+let trainView='plan';
 const hm=h=>{const m=Math.round(h*60);return `${Math.floor(m/60)} h ${m%60} min`};
 const nice=(d,o)=>showDate(d,o||{weekday:'short',day:'numeric',month:'short'});
 const sleepLogs=()=>s.logs.filter(l=>l.type==='sleep');
@@ -55,14 +55,14 @@ function trainSummary(list,t){
   const best=[mark('Tirada más larga',k.longest,a=>fmt(a.km)+' km'),k.week&&['Mejor semana',fmt(k.week[1])+' km','desde el '+nice(k.week[0],{day:'numeric',month:'short'})],k.b5!==k.b10&&mark('Más rápida, 5 km o más',k.b5,run),k.b10!==k.b21&&mark('Más rápida, 10 km o más',k.b10,run),mark('Más rápida, media o más',k.b21,run),mark('Más desnivel',k.elev,a=>fmt(a.elev,0)+' m')].filter(Boolean);
   return `<h2>Últimos 7 días</h2><p class="soft" style="margin-top:4px">Debajo, la diferencia con los 7 días anteriores.</p><dl class="facts tiles">${tiles.map(([l,v,d])=>`<div><dt>${l}</dt><dd>${v}</dd>${d?`<p class="soft">${d}</p>`:''}</div>`).join('')}</dl>`+
   Charts.card('Kilómetros por semana','Doce semanas. La última está en curso.',weekTip(w.at(-1),11),Charts.columns({label:'Kilómetros corridos en cada una de las últimas doce semanas',format:x=>fmt(x,0),every:2,data:w.map((x,i)=>({label:nice(x.from,{day:'numeric',month:'numeric'}),parts:[[i===11?'s1':'s1 past',x.km]],tip:weekTip(x,i)}))}),[['Semana','km','Carreras'],w.map(x=>[nice(x.from,{day:'numeric',month:'short'}),fmt(x.km),x.count])])+
-  Charts.card('Constancia',`${active} días activos de los últimos ${past}. Más oscuro, más tiempo.`,dayTip(cal.filter(d=>!d.future).at(-1)),Charts.calendar({days:cal.map(d=>({...d,tip:dayTip(d)})),label:`Calendario de actividad: ${active} días activos de ${past}`}))+
+  `<details class="more"><summary>Más gráficas</summary>`+Charts.card('Constancia',`${active} días activos de los últimos ${past}. Más oscuro, más tiempo.`,dayTip(cal.filter(d=>!d.future).at(-1)),Charts.calendar({days:cal.map(d=>({...d,tip:dayTip(d)})),label:`Calendario de actividad: ${active} días activos de ${past}`}))+
   Charts.card(`Tu ${year} acumulado`,target?`Meta: ${fmt(target)} km. La línea roja marca el ritmo para lograrla.`:`${fmt(cum.at(-1)[1])} km corridos este año.`,kmTip(t),Charts.time({series:[{color:'s1',points:cum}],goal:target?[[year+'-01-01',0],[year+'-12-31',target]]:null,zero:true,format:x=>fmt(x,0),tip:kmTip,label:`Kilómetros acumulados en ${year}: ${fmt(cum.at(-1)[1])}`}))+
   (sports.length>1?`<section class="chart"><h3>En qué entrenas</h3><p class="soft">Tiempo por deporte en los últimos 28 días.</p>${Charts.bars(sports.map(([k,v])=>[SPORTS[k],v,dur(v)]))}</section>`:'')+
-  (best.length?`<section class="chart"><h3>Tus mejores del último año</h3><p class="soft">Con el ritmo medio de cada carrera completa, no de sus parciales.</p><ul class="list">${best.map(([l,v,d])=>`<li class="line"><span class="grow">${l}<br><span class="soft">${d}</span></span><span class="num">${v}</span></li>`).join('')}</ul></section>`:'')}
+  (best.length?`<section class="chart"><h3>Tus mejores del último año</h3><p class="soft">Con el ritmo medio de cada carrera completa, no de sus parciales.</p><ul class="list">${best.map(([l,v,d])=>`<li class="line"><span class="grow">${l}<br><span class="soft">${d}</span></span><span class="num">${v}</span></li>`).join('')}</ul></section>`:'')+'</details>'}
 
 function trainForm(list,t){
   const l=Insights.timed(list,t),b=s.coros?.body||{},days=s.coros?.days||{},pred=[[10,b.p10],[21.0975,b.p21],[42.195,b.p42]];let out='';
-  for(const r of s.races.filter(r=>r.sec&&!(r.date&&r.date<t))){
+  for(const r of s.races.filter(r=>r.sec&&!r.result&&!(r.date&&r.date<t))){
     const own=Training.predict(list,r.km,t),c=pred.find(p=>p[1]&&Math.abs(p[0]-r.km)<.5)?.[1],cs=c?Training.parseTime(c.split(':').length===2&&r.km>15?c+':00':c):null,rows=[['Objetivo',r.sec,'goal'],...(own?[['Por tus carreras',own.sec,'s1']]:[]),...(cs?[['Según COROS',cs,'s2']]:[])];
     if(rows.length>1){const lo=Math.min(...rows.map(x=>x[1])),hi=Math.max(...rows.map(x=>x[1])),pad=Math.max(60,(hi-lo)*.15),g=(x)=>{const d=x-r.sec;return !d?'':d>0?`, a ${Training.fmtTime(d)}`:`, ${Training.fmtTime(-d)} mejor`};
       out+=`<section class="chart"><h3>${esc(r.name)}</h3><p class="soft">Más a la izquierda, más rápido. La línea roja es tu objetivo.</p><ul class="dots-row">${rows.map(([n,v,c])=>`<li><span>${n}</span><b class="num">${Training.fmtTime(v)}<small>${g(v)}</small></b><i><s style="left:${(r.sec-lo+pad)/(hi-lo+2*pad)*100}%"></s><u class="${c}" style="left:${(v-lo+pad)/(hi-lo+2*pad)*100}%"></u></i></li>`).join('')}</ul></section>`}}

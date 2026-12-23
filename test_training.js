@@ -94,3 +94,23 @@ test('gráficas: marcas redondas y cálculos',()=>{
   const days=Object.fromEntries(Array.from({length:35},(_,i)=>[T.addDays(today,-i),{rhr:i<7?54:48}]));
   assert.match(I.findings({runs:[],sleep:[],days,today})[0],/6 ppm por encima/);assert.deepEqual(I.findings({runs:[],sleep:[],days:{},today}),[]);
 });
+test('plan: ritmos, fases y volumen razonables',()=>{
+  const P=require('./plan.js'),near=(a,b,d)=>assert.ok(Math.abs(a-b)<=d,`${a} no está cerca de ${b}`);
+  // Valores de las tablas de Daniels: 21,1 km en 1:23:54 equivale a un VDOT de 55.
+  near(P.vdot(21.0975,5034),55.3,.2);const p=P.paces(55);near(p.threshold,236,2);near(p.interval,217,2);near(P.vdot(5,1200),49.8,.3);
+  const done={km:21.0975,date:'2026-12-13',result:5034},half={id:'h',name:'H',km:21.0975,sec:4800,date:''},ref=P.reference([],[done,half],'2026-12-23'),cfg={start:'2026-12-28',km:42,days:6};
+  assert.equal(P.week(cfg,half,[done],ref,'2026-12-21').phase,'recuperacion');assert.equal(P.week(cfg,half,[done],ref,'2026-12-28').phase,'base');
+  const marathon={id:'m',name:'M',km:42.195,date:'2027-05-09'};let longest=0,prev=null;
+  for(let i=0;i<20;i++)for(const days of [5,6])for(const race of [half,marathon,{...half,date:'2027-04-11'}]){
+    const w=P.week({...cfg,days},race,[done],ref,T.addDays('2026-12-28',7*i));
+    assert.equal(w.days.length,7);assert.ok(w.days.every(d=>d.km>=0&&d.title&&Number.isFinite(d.km)));
+    if(!['carrera'].includes(w.phase)){assert.equal(w.days.filter(d=>d.km>0).length,days);assert.ok(w.km<=cfg.km*1.75,`${w.name} ${w.km}`)}
+    for(let k=1;k<7;k++)assert.ok(!(w.days[k].kind==='hard'&&w.days[k-1].kind==='hard'));
+    if(race===marathon&&days===6)longest=Math.max(longest,w.days[6].kind==='long'?w.days[6].km:0);
+  }
+  assert.ok(longest>=24&&longest<=32,String(longest));
+  assert.equal(P.week(cfg,marathon,[done],ref,'2027-05-03').days[6].kind,'race');
+  const today='2026-12-23';assert.equal(P.light({today}).level,'none');assert.equal(P.light({today,body:{date:today,recovery:'82%'}}).level,'green');assert.equal(P.light({today,body:{date:today,recovery:'45%'}}).level,'amber');assert.equal(P.light({today,body:{date:today,recovery:'45%',sleep:5,sleepDate:today}}).level,'red');
+});
+test('consejos completos y sin repetir',()=>{const {SPEAKING,ENGLISH,TOPICS}=require('./tips.js');assert.ok(SPEAKING.every(x=>x.length===3)&&ENGLISH.every(x=>x.length===5));for(const l of [SPEAKING,ENGLISH])assert.equal(new Set(l.map(x=>x[0])).size,20);assert.equal(TOPICS.length,11)});
+test('ritmo objetivo: nunca más lento de lo necesario',()=>{assert.equal(T.goalPace(4800,21.0975),'3:47 /km');assert.equal(T.goalPace(10127,42.195),'4:00 /km');assert.equal(T.goalPace(5063,21.0975),'4:00 /km')});
