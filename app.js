@@ -18,7 +18,7 @@ const ACTIONS={
   settings:()=>goTo('ajustes'),log:b=>sheetLog(b.dataset.type||(tab==='entreno'?'km':metricShown)),closeSheet,
   editFocus(){viewToday.edit=true;render();viewToday.edit=false;$('#focusform input').focus()},
   goal:b=>sheetGoal(b.dataset.id),newGoal:()=>sheetGoal(),habits:sheetHabits,targets:sheetTargets,milestone:sheetMilestone,race:b=>sheetRace(b.dataset.id),
-  diary(b){diaryView=b.dataset.id;render()},remove:b=>removeItem(b.dataset.kind,b.dataset.id),
+  diary(b){diaryView=b.dataset.id;render()},train(b){trainView=b.dataset.id;render()},body(){trainView='cuerpo';goTo('entreno')},remove:b=>removeItem(b.dataset.kind,b.dataset.id),
   async undo(){const f=undo;undo=null;if(!f)return;f();if($('#sheet').open&&$('.habitform'))sheetHabits();await commit('Recuperado')},
   corosInfo:sheetCoros,corosSync:()=>corosUpdate(),corosReport:sheetCorosReport,
   async corosConnect(b){b.disabled=true;const e=$('#sheet .error');e.textContent='Abriendo COROS…';try{await Coros.connect()}catch(err){e.textContent=err.message;b.disabled=false}},

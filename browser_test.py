@@ -143,6 +143,10 @@ def training(browser):
     gpx = page.evaluate("s.activities.find(a=>a.source==='gpx')"); assert abs(gpx['km'] - 6) < .1 and gpx['sec'] == 1800, gpx
     tcx = page.evaluate("s.activities.find(a=>a.source==='tcx')"); assert (tcx['km'], tcx['sec'], tcx['hr']) == (5, 1500, 150), tcx
     expect(page.locator('main')).to_contain_text('Para lograrlo necesitas ir a 4:00 /km'); expect(page.locator('main')).to_contain_text('Te faltan unos'); layout(page, 'entreno'); assert not page.evaluate('!!window.pwn')
+    assert page.locator('.plot').count() >= 3 and page.locator('.plot.calendar .cell').count() > 100
+    page.locator('.chart summary').first.click(); expect(page.locator('.chart table').first).to_be_visible(); layout(page, 'tabla')
+    page.locator('[data-act=train][data-id=forma]').click(); expect(page.locator('main')).to_contain_text('Eficiencia'); assert page.locator('.plot .dot').count() >= 16; layout(page, 'forma')
+    page.locator('[data-act=train][data-id=cuerpo]').click(); expect(page.locator('main')).to_contain_text('Aún no hay datos'); page.locator('[data-act=train][data-id=resumen]').click()
     up(('activities.csv', CSV)); expect(page.locator('#sheet')).to_contain_text('16 ya estaban'); page.locator('#sheet button.primary').click(); assert page.evaluate('s.activities.length') == 18
     page.locator('main [data-kind=activities]').first.click(); wait(page, 's.activities.length===17'); page.locator('#toast button').click(); wait(page, 's.activities.length===18')
     page.locator('header [data-act=importTraining]'); page.locator('.head [data-act=race]').click(); page.locator('#rdist').select_option('otra'); page.locator('#rname').fill('QA 15'); page.locator('#rkm').fill('15,5'); page.locator('#rtime').fill('1:10:00'); page.locator('#sheet button.primary').click(); wait(page, "s.races.some(r=>r.km===15.5&&r.sec===4200)")
@@ -208,7 +212,10 @@ def coros(browser):
     run = page.evaluate("s.activities.find(a=>a.id==='coros:111')"); assert (run['km'], run['sec'], run['hr'], run['elev'], run['date']) == (10, 3000, 151, 85, ago(3)), run
     assert page.evaluate("s.tasks.some(t=>t.text==='QA antes de salir') && series('sleep').at(-1).value===7.5 && s.activities.find(a=>a.id==='coros:222').sport==='gym'")
     expect(page.locator('main')).to_contain_text('poco recuperado'); expect(page.locator('main')).to_contain_text('7 h 30 min'); layout(page, 'hoy con COROS')
-    go(page, 'entreno'); expect(page.locator('main')).to_contain_text('1:31:20'); expect(page.locator('main')).to_contain_text('61 ms'); layout(page, 'entreno con COROS')
+    page.locator('main [data-act=body]').click(); expect(page.locator('main')).to_contain_text('Recuperación'); expect(page.locator('main .chart')).to_have_count(2); layout(page, 'cuerpo')
+    page.locator('.plot .hit').nth(12).dispatch_event('pointerdown'); page.locator('.plot').first.focus(); page.keyboard.press('ArrowRight'); expect(page.locator('.readout').first).to_contain_text('7 h 30 min')
+    page.locator('[data-act=train][data-id=forma]').click(); expect(page.locator('main')).to_contain_text('1:31:20'); expect(page.locator('main')).to_contain_text('Según COROS'); layout(page, 'forma')
+    page.locator('[data-act=train][data-id=resumen]').click(); layout(page, 'entreno con COROS')
     assert 'qa-uno' not in page.evaluate("Object.values(localStorage).join('')")
     assert 'Outdoor Run' in page.evaluate("Coros.samples.find(x=>x.startsWith('querySportRecords'))")
     # Lo eliminado no vuelve y el permiso caducado se renueva solo

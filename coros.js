@@ -3,7 +3,7 @@
 const Coros=(()=>{
   const GATE='https://mcp.coros.com',HOSTS=['https://mcpeu.coros.com','https://mcpus.coros.com'],PENDING='norte.coros.pending',SCOPE='openid offline_access mcp.tools';
   const T=typeof module!=='undefined'?require('./training.js'):Training;
-  let arriving=null,busy=null,samples=[];
+  const READER=3;let arriving=null,busy=null,samples=[];
 
   // --- Lectura de respuestas (texto en inglés, según la guía oficial) ---
   const CODES={104:'hike',105:'hike',900:'hike',400:'gym',401:'gym',402:'gym'};
@@ -42,6 +42,27 @@ const Coros=(()=>{
   }
   const FACTS=[['recovery','Recuperación','(?:Current )?Recovery(?: Percentage| Status| Rate)?',/\d+(?:\.\d+)?\s*%/],['full','Recuperación completa','(?:Estimated )?(?:Time to )?Full Recovery(?: Time)?|Estimated Time to Full Recovery',/\d.*/],['vo2','VO₂ máx.','(?:Running )?VO.? ?max',/\d+(?:\.\d+)?/],['level','Nivel de carrera','Running (?:Level|Performance|Fitness)',/\d+(?:\.\d+)?/],['tpace','Ritmo umbral','(?:Lactate )?Threshold Pace',/\d+[:'′]\d\d/],['thr','Pulso umbral','(?:Lactate )?Threshold (?:Heart Rate|HR)',/\d+/],['p10','Previsión 10 km','10 ?K(?:m)?(?: Prediction)?',/\d+:[\d:]+/],['p21','Previsión media','Half[- ]Marathon(?: Prediction)?',/\d+:[\d:]+/],['p42','Previsión maratón','(?:Full )?Marathon(?: Prediction)?',/\d+:[\d:]+/],['load','Carga reciente','Load Assessment',/.+/],['ratio','Relación de carga','(?:Training )?Load Ratio',/\d+(?:\.\d+)?\s*%?/]];
   function parseFacts(text){const out={};for(const [key,,names,shape] of FACTS){const v=field(text,names)?.match(shape)?.[0];if(v)out[key]=v.trim().slice(0,40)}return out}
+  const DAILY={
+    load:[['st','Short-Term Load'],['lt','Long-Term Load']],
+    recovery:[['rec','(?:Average |Daily )?Recovery(?: Percentage| Rate)?']],
+    fitness:[['vo2','(?:Running )?VO.? ?max']],
+    heartRate:[['rhr','Resting (?:Heart Rate|HR)']],
+    stress:[['stress','(?:(?:Daily )?(?:Average|Avg\\.?) )?Stress(?: Level)?']],
+    steps:[['steps','(?:Total |Daily )?Steps?(?: Count)?']],
+    sleep:[['score','Sleep Score'],['deep','Deep Sleep(?: Ratio)?'],['rem','REM(?: Sleep)?(?: Ratio)?'],['light','Light Sleep(?: Ratio)?'],['awake','Awake Time']],
+    hrv:[]};
+  /** Serie diaria {fecha:{clave:número}}, tanto si COROS usa bloques por fecha como una tabla. */
+  function parseDaily(text,kind){
+    const out={},put=(d,k,v)=>{if(Number.isFinite(v)&&v>0)(out[d]??={})[k]=v},number=v=>amount(v?.match(/\d[\d.,]*/)?.[0].replace(/[.,]$/,'')||'x');
+    const cells=l=>l.replace(/^\s*\||\|\s*$/g,'').split('|').map(x=>x.trim()),lines=text.split('\n'),h=lines.findIndex(l=>/\|/.test(l)&&/^date/i.test(cells(l)[0]));
+    if(h>=0){const names=cells(lines[h]);for(const l of lines.slice(h+1)){const c=cells(l),d=c[0]?.match(/^20\d\d-\d\d-\d\d/)?.[0];if(d)for(const [k,re] of DAILY[kind]){const i=names.findIndex(x=>new RegExp('^(?:'+re+')\\b','i').test(x));if(i>0)put(d,k,number(c[i]))}}return out}
+    for(const [d,t] of byDate(text)){
+      for(const [k,re] of DAILY[kind])put(d,k,number(field(t,re)));
+      if(kind==='recovery'&&!out[d])put(d,'rec',number(t.match(/\d+(?:\.\d+)?\s*%/)?.[0]));
+      if(kind==='hrv'){put(d,'hrv',parseHrv(d+'\n'+t)?.hrv);const r=t.match(/(?:range|baseline)[^\d\n]*(\d+)\s*(?:ms)?\s*[-–~]\s*(\d+)/i);if(r){put(d,'hlo',Number(r[1]));put(d,'hhi',Number(r[2]))}}
+    }
+    return out;
+  }
   const LOAD={maintaining:'Mantenimiento',optimized:'Óptima',performance:'Rendimiento',excessive:'Excesiva',resuming:'Retomando',decreasing:'En descenso'};
   /** La carga llega día a día y sin orden garantizado: cuenta la más reciente. */
   function parseLoad(text){
@@ -102,7 +123,7 @@ const Coros=(()=>{
   async function call(name,args){
     const r=await rpc('tools/call',{name,arguments:args}),text=(r.content||[]).filter(c=>c.type==='text').map(c=>plain(c.text)).join('\n');
     // Por herramienta se guarda la respuesta más larga: las vacías no enseñan el formato.
-    const title=[name,args.section].filter(Boolean).join(' ')+'\n',sample=title+mask(text),i=samples.findIndex(x=>x.startsWith(title));if(i<0)samples.push(sample);else if(sample.length>samples[i].length)samples[i]=sample;
+    const title=[name,args.section,args.metrics,args.section&&args.startDate?'historial':''].filter(Boolean).join(' ')+'\n',sample=title+mask(text),i=samples.findIndex(x=>x.startsWith(title));if(i<0)samples.push(sample);else if(sample.length>samples[i].length)samples[i]=sample;
     if(r.isError)throw Error('COROS no ha podido responder a la consulta.');
     return text;
   }
@@ -110,7 +131,7 @@ const Coros=(()=>{
 
   async function sync(){return busy??=run().finally(()=>{busy=null})}
   async function run(){
-    const c=s.coros;if(c.reader!==2)delete c.last; // Las versiones que leían mal repiten la primera carga.
+    const c=s.coros;if(c.reader!==READER)delete c.last; // Las versiones que leían mal repiten la primera carga.
     const first=!c.last,today=T.localDay(new Date()),compact=d=>d.replaceAll('-',''),alive=()=>{if(!unlocked||locking||s.coros!==c)throw Error('Bloqueado')};samples=[];
     if(c.expires<Date.now()+60000&&c.refresh)await renew();
     // Primera vez: el año en curso y al menos 90 días. Después, desde una semana antes de la última lectura.
@@ -120,15 +141,19 @@ const Coros=(()=>{
     const parsed=texts.map(parseRecords),hidden=new Set(c.hidden||[]),known=new Set(s.activities.map(a=>a.id));
     const fresh=parsed.flatMap(p=>p.items).filter(x=>!known.has(x.a.id)&&!hidden.has(x.a.id)),skipped=parsed.reduce((n,p)=>n+p.skipped,0),odd=!parsed.some(p=>p.items.length)&&texts.some(t=>/\([1-9]\d* records?\)|labelId/i.test(t));
     // El listado no trae pulso ni desnivel: se piden para las carreras recientes.
-    const recent=T.addDays(today,-60);
-    await pool(fresh.filter(x=>x.a.sport==='run'&&x.id&&x.code&&x.a.date>=recent).sort((a,b)=>b.a.date.localeCompare(a.a.date)).slice(0,25),async x=>{try{const m=parseMetrics(await call('queryActivitySummary',{labelId:x.id,sportType:x.code}));if(m.hr>=30&&m.hr<=250)x.a.hr=Math.round(m.hr);if(m.elev>0&&m.elev<20000)x.a.elev=Math.round(m.elev)}catch{/* Se guarda sin esos datos. */}});
+    const recent=T.addDays(today,-100),stored=new Map(s.activities.map(a=>[a.id,a])),blank=parsed.flatMap(p=>p.items).filter(x=>!hidden.has(x.a.id)).map(x=>({...x,a:stored.get(x.a.id)||x.a}));
+    await pool(blank.filter(x=>x.a.sport==='run'&&!x.a.hr&&x.id&&x.code&&x.a.date>=recent).sort((a,b)=>b.a.date.localeCompare(a.a.date)).slice(0,45),async x=>{try{const m=parseMetrics(await call('queryActivitySummary',{labelId:x.id,sportType:x.code}));if(m.hr>=30&&m.hr<=250)x.a.hr=Math.round(m.hr);if(m.elev>0&&m.elev<20000)x.a.elev=Math.round(m.elev)}catch{/* Se guarda sin esos datos. */}});
     const soft=async(name,args,read)=>{try{return read(await call(name,args))}catch{return null}};
-    const sleepFrom=c.last?T.addDays(c.last.slice(0,10),-3):T.addDays(today,-27);
-    const [sleep,hrv,recovery,fitness,load]=await Promise.all([soft('querySleepOverview',{startDate:compact(sleepFrom),endDate:compact(today)},parseSleep),soft('querySleepHrv',{days:7},parseHrv),soft('queryEvoLab',{section:'recovery'},parseFacts),soft('queryEvoLab',{section:'overview'},parseFacts),soft('queryEvoLab',{section:'trainingLoad',days:7},parseLoad)]);alive();
+    const age=c.last?Math.min(90,Math.ceil((Date.now()-Date.parse(c.last))/86400000)):90,sleepFrom=T.addDays(today,-Math.min(27,age+3));
+    const back=Math.min(90,age+6),since=n=>({startDate:compact(T.addDays(today,-n)),endDate:compact(today)}),DAYS=[['queryEvoLab',{section:'trainingLoad',days:c.last?Math.max(7,Math.min(42,age+3)):42},'load'],['queryEvoLab',{section:'recovery',...since(back)},'recovery'],['queryEvoLab',{section:'overview',...since(back)},'fitness'],['queryDailyHealthData',{metrics:'heartRate',...since(back)},'heartRate'],['queryDailyHealthData',{metrics:'stress',...since(back)},'stress'],['queryDailyHealthData',{metrics:'steps',...since(back)},'steps']];
+    const [night,beat,recovery,fitness,load,...history]=await Promise.all([soft('querySleepOverview',{startDate:compact(sleepFrom),endDate:compact(today)},t=>({list:parseSleep(t),days:parseDaily(t,'sleep')})),soft('querySleepHrv',since(Math.min(27,age+3)),t=>({last:parseHrv(t),days:parseDaily(t,'hrv')})),soft('queryEvoLab',{section:'recovery'},parseFacts),soft('queryEvoLab',{section:'overview'},parseFacts),soft('queryEvoLab',{section:'trainingLoad',days:7},parseLoad),...DAYS.map(([name,args,kind])=>soft(name,args,t=>parseDaily(t,kind)))]);alive();
+    // Historial diario para las gráficas: se completa sin borrar lo ya guardado, hasta 400 días.
+    const days={...(c.days||{})},keep=T.addDays(today,-400);const sleep=night?.list,hrv=beat?.last;for(const set of [...history,night?.days,beat?.days])for(const [d,v] of Object.entries(set||{}))if(d<=today)days[d]={...days[d],...v};
+    c.days=Object.fromEntries(Object.entries(days).filter(([d])=>d>=keep).sort());
     const m=T.merge(s.activities,fresh.map(x=>x.a),s.logs);s.activities=m.activities;s.logs=m.logs;
     for(const n of sleep||[]){const id='coros-sleep:'+n.date;if(hidden.has(id)||s.logs.some(l=>l.type==='sleep'&&l.date===n.date&&l.id!==id))continue;s.logs=s.logs.filter(l=>l.id!==id);s.logs.push({id,type:'sleep',date:n.date,value:n.hours})}
     c.body={date:today,...fitness,...load,...recovery,...(hrv?{hrv:hrv.hrv,hrvDate:hrv.date}:{}),...(sleep?.length?(({date,hours,score})=>({sleepDate:date,sleep:hours,score}))(sleep.slice().sort((a,b)=>b.date.localeCompare(a.date))[0]):{})};
-    if(!odd){c.last=new Date().toISOString();c.reader=2}
+    if(!odd){c.last=new Date().toISOString();c.reader=READER}
     if(!await save())throw Error('No se pudo guardar.');
     return {added:m.added,replaced:m.replaced,skipped,odd,empty:first&&!parsed.some(p=>p.items.length)};
   }
@@ -138,10 +163,10 @@ const Coros=(()=>{
     if(due())return sync();
     return null;
   }
-  const due=()=>!!s.coros?.access&&(s.coros.reader!==2||Date.now()-Date.parse(s.coros.last||0)>3600000);
+  const due=()=>!!s.coros?.access&&(s.coros.reader!==READER||Date.now()-Date.parse(s.coros.last||0)>3600000);
   async function disconnect(){const c=s.coros;delete s.coros;await save();if(c?.refresh)try{await post(c.base+'/oauth2/revoke',{token:c.refresh,token_type_hint:'refresh_token',client_id:c.clientId})}catch{return false}return true}
   function hide(id){if(s.coros&&/^coros/.test(id))(s.coros.hidden??=[]).push(id)}
   function show(id){if(s.coros?.hidden)s.coros.hidden=s.coros.hidden.filter(x=>x!==id)}
-  return {FACTS,plain,parseLoad,due,parseRecords,parseMetrics,parseSleep,parseHrv,parseFacts,mask,connect,arrive,sync,unlockedNow,disconnect,hide,show,get arriving(){return !!arriving},get busy(){return !!busy},get samples(){return samples}};
+  return {FACTS,parseDaily,plain,parseLoad,due,parseRecords,parseMetrics,parseSleep,parseHrv,parseFacts,mask,connect,arrive,sync,unlockedNow,disconnect,hide,show,get arriving(){return !!arriving},get busy(){return !!busy},get samples(){return samples}};
 })();
 if(typeof module!=='undefined')module.exports=Coros;

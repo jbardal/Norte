@@ -72,3 +72,25 @@ test('COROS: respuestas reales, codificadas como cadena JSON',()=>{
   assert.equal(C.parseSleep(wire('Sleep Overview\n====\nNote: dates\n\n2026-12-23\nSleep Score: 80\nDaily Sleep: 7h 5min'))[0].hours,7.08);
   assert.equal(C.parseHrv(wire('Sleep HRV — 2026-12-17 to 2026-12-23\n====\nNote: x\n\n2026-12-22\nAverage: 58 ms\n\n2026-12-23\nAverage: 61 ms')).hrv,61);
 });
+test('COROS: series diarias en bloques o en tabla',()=>{
+  const C=require('./coros.js');
+  assert.deepEqual(C.parseDaily('Training Load Assessment\n===\n\n2026-12-22\nComment: Maintaining\nShort-Term Load: 80\nLong-Term Load: 91\nLoad Ratio: 0.88','load'),{'2026-12-22':{st:80,lt:91}});
+  assert.deepEqual(C.parseDaily('2026-12-22: 81%\n2026-12-23\nRecovery: 92%','recovery'),{'2026-12-22':{rec:81},'2026-12-23':{rec:92}});
+  assert.deepEqual(C.parseDaily('| Date | Avg HR | Resting HR |\n|---|---|---|\n| 2026-12-22 | 61 | 47 |','heartRate'),{'2026-12-22':{rhr:47}});
+  assert.deepEqual(C.parseDaily('2026-12-22\nTotal Steps: 12,345 steps','steps'),{'2026-12-22':{steps:12345}});
+  assert.deepEqual(C.parseDaily('2026-12-23\nAverage HRV: 61 ms\nNormal Range: 50 - 70 ms','hrv'),{'2026-12-23':{hrv:61,hlo:50,hhi:70}});
+});
+test('gráficas: marcas redondas y cálculos',()=>{
+  const {ticks}=require('./charts.js'),I=require('./insights.js');
+  assert.deepEqual(ticks(0,43),[0,20,40,60]);assert.deepEqual(ticks(250,310,true),[240,260,280,300,320].slice(0,ticks(250,310,true).length));assert.ok(ticks(5,5).length>1);
+  for(const [a,b] of [[0,.4],[1.02,1.31],[47,52],[0,21000]]){const t=ticks(a,b);assert.ok(t[0]<=a&&t.at(-1)>=b&&t.length<=6,[a,b,t].join())}
+  const today='2026-12-23',run=(n,km=10,sec=3000,hr)=>({date:T.addDays(today,-n),km,sec,hr,sport:'run'});
+  const c=I.cumulative([run(1),run(1,5),run(400)],'2026',today);assert.deepEqual(c.at(-1),[today,15]);
+  assert.equal(I.calendar([run(0),run(200)],today).length,126);assert.equal(I.calendar([run(0)],today).filter(d=>d.count).length,1);
+  assert.equal(I.streak([3,4,5,10,11,12].map(n=>run(n)),today),2);
+  assert.equal(I.week([run(0),run(6),run(7)],today).now.km,20);assert.equal(I.load([run(0)],today).at(-1).lt,2.5);
+  const faster=[2,6,10,14].map(n=>run(n,10,2800,150)).concat([40,45,50,55].map(n=>run(n,10,3000,150)));
+  assert.match(I.findings({runs:faster,sleep:[],days:{},today})[0],/^Avanzas un 7,1 % más/);
+  const days=Object.fromEntries(Array.from({length:35},(_,i)=>[T.addDays(today,-i),{rhr:i<7?54:48}]));
+  assert.match(I.findings({runs:[],sleep:[],days,today})[0],/6 ppm por encima/);assert.deepEqual(I.findings({runs:[],sleep:[],days:{},today}),[]);
+});
