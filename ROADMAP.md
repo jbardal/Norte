@@ -45,3 +45,10 @@
 - Pestaña Carreras: línea de temporada, buscador europeo, sugerencias por fecha y alternativas si una carrera depende de un sorteo.
 - Ficha de carrera: cuenta atrás, pasos por kilómetro, preparativos y evento para el calendario.
 - Las carreras en duda o sin plaza no cambian el plan. El catálogo hay que revisarlo cada pocos meses.
+
+## Semana, etapas y relaciones (1.8)
+
+- `review.js`: la semana frente a los mismos días de la anterior; solo destaca cambios apreciables.
+- Descanso y hábitos frente a metros por latido, corregidos por la forma de esas semanas. Exige 15 carreras y usa una prueba de permutación; «clara» es p < 0,01.
+- Objetivos con etapas; las de metas anuales se marcan solas.
+- Diseño: ritmos sin repetir en el plan, metas irrecuperables con mensaje claro y tarjetas sin huecos.

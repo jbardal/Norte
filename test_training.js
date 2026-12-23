@@ -156,3 +156,17 @@ test('sugerencias de carreras: encajan, no chocan y hay plan B si falta el sorte
 test('pasos por kilómetro: el total cuadra y el progresivo acelera',()=>{
   const R=require('./racebook.js');for(const [km,sec] of [[7,1540],[10,2280],[21.0975,4800],[42.195,10127]])for(const m of ['igual','progresivo']){const l=R.splits(km,sec,m);assert.equal(l.at(-1).time,sec);assert.equal(l.at(-1).km,km);assert.ok(l.every((x,i)=>!i||x.time>l[i-1].time));if(m==='progresivo')assert.ok(l[0].pace>=l.at(-1).pace)}
   assert.equal(R.splits(42.195,10127).filter(x=>x.half).length,1);assert.equal(R.splits(21.0975,4800).length,5);assert.equal(R.splits(7,1540).length,7)});
+
+test('semana: compara los mismos días y no destaca cambios pequeños',()=>{
+  const R=require('./review.js'),d=(x,v)=>({date:x,value:v}),mon='2026-12-21',base={runs:[{date:'2026-12-21',km:10},{date:'2026-12-14',km:8},{date:'2026-12-19',km:20}],acts:[],habits:[{id:'a'},{id:'b'}],checks:{'2026-12-21':{a:true,b:true},'2026-12-14':{a:true}}};
+  let w=R.week({...base,sleep:[21,22,23].map(n=>d('2026-12-'+n,8)).concat([14,15,16].map(n=>d('2026-12-'+n,7)))},mon,'2026-12-23');
+  const km=w.rows.find(r=>r.key==='km');assert.deepEqual([w.days,km.value,km.prev,km.bars.length],[3,10,8,7]);assert.equal(w.best.key,'sleep');assert.equal(w.worst,null);
+  w=R.week({...base,checks:{},sleep:[21,22,23].map(n=>d('2026-12-'+n,7.1)).concat([14,15,16].map(n=>d('2026-12-'+n,7)))},mon,'2026-12-23');assert.equal(w.best,null);assert.ok(w.compared);
+  assert.equal(R.week({sleep:[d(mon,7),d(mon,7)]},mon,mon).rows[0].value,7);assert.deepEqual(R.week({},mon,'2026-12-23').rows,[]);
+  const h=R.week(base,mon,'2026-12-23').rows.find(r=>r.key==='habits');assert.equal(Math.round(h.value),33);assert.equal(Math.round(h.prev),17)});
+test('descanso y rendimiento: encuentra una relación real y no se inventa la que no existe',()=>{
+  const R=require('./review.js'),t='2026-12-23';let z=5;const rnd=()=>(z=z*16807%2147483647)/2147483647;let falsas=0;
+  const make=k=>{const runs=[],sleep=[],checks={};for(let i=0;i<120;i+=2){const date=T.addDays(t,-i),h=6+rnd()*3;sleep.push({date,value:h});checks[T.addDays(date,-1)]={x:rnd()>.5,y:true};runs.push({date,km:10,sec:3000,hr:150/(1+k*(h-7.5)+(rnd()-.5)*.04)})}return {runs,sleep,checks,habits:[{id:'x',text:'X'}]}};
+  const a=R.relations(make(.02),t).find(r=>r.id==='sleep');assert.equal(a.level,'clara');assert.ok(a.high>a.low&&a.n===60);
+  for(let i=0;i<60;i++)if(R.relations(make(0),t).some(r=>r.level==='clara'))falsas++;assert.ok(falsas<=5,String(falsas));
+  const few=make(.02);few.runs=few.runs.slice(0,10);assert.equal(R.relations(few,t)[0].level,'pocos');assert.deepEqual(R.relations({runs:[]},t),[])});

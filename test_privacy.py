@@ -15,7 +15,7 @@ class Privacy(unittest.TestCase):
         self.assertEqual(bad, [])
 
     def test_no_embedded_seed(self):
-        for name in ('app.js', 'views.js', 'storage.js', 'session.js', 'coros.js', 'charts.js', 'insights.js', 'quotes.js', 'look.js', 'tips.js', 'plan.js', 'racebook.js', 'grow.js', 'barcode.js', 'training.js'):
+        for name in ('app.js', 'views.js', 'storage.js', 'session.js', 'coros.js', 'charts.js', 'insights.js', 'quotes.js', 'look.js', 'tips.js', 'plan.js', 'racebook.js', 'review.js', 'grow.js', 'barcode.js', 'training.js'):
             with open(name, encoding='utf-8') as source:
                 self.assertNotIn('SEED', source.read())
 

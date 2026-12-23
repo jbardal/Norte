@@ -44,6 +44,13 @@ const Charts=(()=>{
     if(ref)inside+=`<path class="goal" d="M${L} ${n(y(ref))}H${W}"/>`;
     return frame(W,H,label,inside,marks,L);
   }
+  /** Puntos con dos medias: por debajo y por encima de un corte. points: [[x,y,texto]]. */
+  function scatter({points,split,xf,yf,label,H=200}){
+    const W=width(),L=46,R=10,xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),a=Math.min(...xs),b=Math.max(...xs),pad=(b-a||1)*.05,lim=Math.max(...ys.map(Math.abs),1),ts=ticks(-lim,lim),y0=ts[0],y1=ts.at(-1),x=v=>L+4+(W-R-L-4)*(v-a+pad)/(b-a+2*pad),y=v=>10+(H-34)*(1-(v-y0)/(y1-y0));
+    const l=points.slice().sort((p,q)=>p[0]-q[0]),mid=split&&x(split[0]);
+    const inside=grid(ts,y,W,L,yf)+l.map(p=>`<circle class="dot s1" cx="${n(x(p[0]))}" cy="${n(y(p[1]))}" r="4.5"/>`).join('')+(split?`<path class="line s2" d="M${L+4} ${n(y(split[1]))}H${n(mid)}"/><path class="line s2" d="M${n(mid)} ${n(y(split[2]))}H${W-R}"/>`:'')+[[a,'start'],[(a+b)/2,'middle'],[b,'end']].map(([v,k])=>`<text class="tick" x="${n(x(v))}" y="${H-4}" text-anchor="${k}">${e(xf(v))}</text>`).join('');
+    return frame(W,H,label,inside,l.map(p=>({x:x(p[0]),tip:p[2]})),L);
+  }
   /** Calendario: una columna por semana, de lunes a domingo, con cuatro intensidades. */
   function calendar({days,label}){
     const W=width(),cols=Math.ceil(days.length/7),L=16,step=Math.min(26,(W-L)/cols),c=step-3,H=Math.round(step*7+22),max=Math.max(...days.filter(d=>d.value>0).map(d=>d.value),1);let out='';
@@ -63,6 +70,6 @@ const Charts=(()=>{
     for(const type of ['pointerdown','pointermove'])document.addEventListener(type,ev=>{if(!ev.target.closest?.('.plot'))return;const h=find(ev);if(h)show(h)},{passive:true});
     document.addEventListener('keydown',ev=>{const svg=ev.target.closest?.('.plot'),d={ArrowRight:1,ArrowLeft:-1}[ev.key];if(!svg||!d)return;ev.preventDefault();const l=[...svg.querySelectorAll('[data-tip]')],i=l.findIndex(x=>x.classList.contains('picked'));show(l[i<0?l.length-1:Math.max(0,Math.min(l.length-1,i+d))])});
   }
-  return {narrow,ticks,card,legend,time,columns,calendar,bars,ring,short,width};
+  return {narrow,ticks,card,legend,time,columns,scatter,calendar,bars,ring,short,width};
 })();
 if(typeof module!=='undefined')module.exports=Charts;

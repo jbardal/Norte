@@ -88,14 +88,14 @@ def journey(browser, width, scheme):
     expect(page.locator('h1')).to_have_text('¿Hacia dónde vas?'); layout(page, 'bienvenida')
     page.locator('#welcomeform button').click(); expect(page.locator('#welcomeform .error')).to_have_text('Elige al menos uno.')
     page.get_by_text('Correr', exact=True).click(); page.get_by_text('Leer más', exact=True).click()
-    page.locator('#welcomeform button').click(); expect(page.locator('[data-act=goal]')).to_have_count(2)
+    page.locator('#welcomeform button').click(); expect(page.locator('main [data-act=goalView]')).to_have_count(2)
     # Objetivos: editar, crear, eliminar y deshacer
-    page.locator('[data-act=goal]').first.click(); layout(page, 'objetivo')
-    page.locator('#gnext').fill('QA siguiente'); page.locator('#sheet button.primary').click(); expect(page.locator('[data-act=goal]').first).to_contain_text('QA siguiente')
+    page.locator('[data-act=goalView]').first.click(); layout(page, 'etapas'); page.locator('#sheet [data-act=goal]').click(); layout(page, 'objetivo')
+    page.locator('#gnext').fill('QA siguiente'); page.locator('#sheet button.primary').click(); expect(page.locator('[data-act=goalView]').first).to_contain_text('QA siguiente')
     page.locator('[data-act=newGoal]').click(); page.locator('#gtitle').fill('QA propio <b>'); page.locator('#gcat').select_option('Finanzas'); page.locator('#sheet button.primary').click()
-    expect(page.locator('[data-act=goal]')).to_have_count(3)
-    page.locator('[data-act=goal]', has_text='QA propio <b>').click(); page.locator('#sheet .danger').click(); expect(page.locator('[data-act=goal]')).to_have_count(2)
-    page.locator('#toast button').click(); expect(page.locator('[data-act=goal]')).to_have_count(3)
+    expect(page.locator('main [data-act=goalView]')).to_have_count(3)
+    page.locator('[data-act=goalView]', has_text='QA propio <b>').click(); page.locator('#sheet [data-act=goal]').click(); page.locator('#sheet .danger').click(); expect(page.locator('main [data-act=goalView]')).to_have_count(2)
+    page.locator('#toast button').click(); expect(page.locator('main [data-act=goalView]')).to_have_count(3)
     # Metas de este año y del siguiente
     for year, km in ((TODAY.year, '1.000'), (TODAY.year, '1000'), (TODAY.year + 1, '2000')):
         page.locator('[data-act=targets]').click(); page.locator('#targetYear').select_option(str(year)); page.locator('#t-km').fill(km); page.locator('#t-book').fill('12,5'); page.locator('#sheet button.primary').click()
@@ -127,7 +127,7 @@ def journey(browser, width, scheme):
     page.locator('#logvalue').fill('7,5'); page.locator('#sheet button.primary').click(); wait(page, "s.logs.some(l=>l.type==='sleep'&&l.value===7.5)")
     # Decisión y revisión semanal
     go(page, 'diario'); page.locator('[data-id=decisiones]').click(); page.locator('#dtitle').fill('QA'); page.locator('#dreason').fill('QA'); page.locator('#decisionform button').click(); page.locator('.outcomeform textarea').fill('QA fin'); page.locator('.outcomeform button').first.click(); wait(page, "s.decisions[0].outcome==='QA fin'"); layout(page, 'decisiones')
-    page.locator('[data-id=revision]').click(); expect(page.locator('main')).to_contain_text('10,5 km en 1 carrera'); page.get_by_text('Incluir entrenamientos').click(); page.locator('#mentorform button').click(); assert '"km":10.5' in page.locator('#prompt').input_value(); layout(page, 'semana')
+    page.locator('[data-id=revision]').click(); expect(page.locator('main')).to_contain_text('10,5 km'); page.get_by_text('Llevarlo a una IA').click(); page.get_by_text('Incluir entrenamientos').click(); page.locator('#mentorform button').click(); assert '"km":10.5' in page.locator('#prompt').input_value(); layout(page, 'semana')
     page.locator('[data-id=diario]').click()
     for tab in TABS:
         go(page, tab); layout(page, tab)
@@ -231,6 +231,12 @@ def grow(browser):
     for d in page.locator('details.more summary').all():
         d.click()
     expect(page.locator('main')).to_contain_text('3:55'); layout(page, 'plan abierto')
+    # Etapas y semana
+    go(page, 'objetivos'); page.evaluate("s.targetsByYear[String(new Date().getFullYear()+1)]={km:2000};s.goals.carrera.steps=undefined;delete s.goals.carrera.steps;render()"); page.locator('[data-act=goalView]').first.click(); page.locator('[data-act=stepIdeas]').click(); wait(page, "s.goals.carrera.steps.length>=4 && s.goals.carrera.steps.some(x=>x.auto?.value===1000) && storeOK"); layout(page, 'etapas propuestas')
+    page.locator('#steptext').fill('QA <b>etapa'); page.locator('#stepform button.primary').click(); wait(page, "s.goals.carrera.steps.some(x=>x.text==='QA <b>etapa')"); page.locator('[data-act=goalView]').first.click(); page.locator('#sheet label.check', has_text='QA <b>etapa').click(); wait(page, "s.goals.carrera.steps.find(x=>x.text==='QA <b>etapa').done===true && storeOK"); expect(page.locator('#sheet .steps i.on')).to_have_count(1)
+    page.locator('#sheet [data-act=stepRemove]').last.click(); wait(page, "!s.goals.carrera.steps.some(x=>x.text==='QA <b>etapa')"); page.locator('#sheet [data-act=closeSheet]').click(); layout(page, 'objetivos con etapas')
+    page.evaluate("for(let i=0;i<60;i++){const d=Training.addDays(day(),-i);s.logs.push({id:'sl'+i,type:'sleep',date:d,value:6+(i*7%10)/5});s.mood[d]={mood:6,energy:7}}s.activities.forEach((a,i)=>{a.hr=140+i%5});0"); go(page, 'diario'); page.locator('[data-id=revision]').click(); expect(page.locator('.weeknav')).to_contain_text('Esta semana'); expect(page.locator('main')).to_contain_text('Sueño por noche'); layout(page, 'semana'); page.locator('.weeknav [data-n="1"]').click(); expect(page.locator('.weeknav')).to_contain_text('Semana pasada'); layout(page, 'semana pasada')
+    go(page, 'entreno'); page.locator('.seg [data-id=cuerpo]').click(); expect(page.locator('.relations')).to_contain_text('metros por latido' if False else 'Sueño de esa noche'); layout(page, 'relaciones'); page.locator('#factor').select_option('energy'); wait(page, "factor==='energy'"); assert not page.evaluate('!!window.pwn')
     # Carreras
     page.locator('.seg [data-id=carreras]').click(); page.locator('[data-act=raceView]', has_text='QA media').first.click(); layout(page, 'ficha de carrera'); expect(page.locator('#splits tbody tr')).to_have_count(5); expect(page.locator('#splits tbody tr').last).to_contain_text('1:24:23')
     page.locator('#splits [data-v=progresivo]').click(); expect(page.locator('#splits [data-v=progresivo]')).to_have_attribute('aria-pressed', 'true'); expect(page.locator('#splits tbody tr').last).to_contain_text('1:24:23')
@@ -308,7 +314,7 @@ def coros(browser):
     run = page.evaluate("s.activities.find(a=>a.id==='coros:111')"); assert (run['km'], run['sec'], run['hr'], run['elev'], run['date']) == (10, 3000, 151, 85, ago(3)), run
     assert page.evaluate("s.tasks.some(t=>t.text==='QA antes de salir') && series('sleep').at(-1).value===7.5 && s.activities.find(a=>a.id==='coros:222').sport==='gym'")
     go(page, 'hoy'); expect(page.locator('main')).not_to_contain_text('Recuperación'); go(page, 'entreno')
-    page.locator('.seg [data-act=train][data-id=cuerpo]').click(); expect(page.locator('main')).to_contain_text('poco recuperado'); expect(page.locator('main')).to_contain_text('Recuperación'); expect(page.locator('main .chart')).to_have_count(2); layout(page, 'cuerpo')
+    page.locator('.seg [data-act=train][data-id=cuerpo]').click(); expect(page.locator('main')).to_contain_text('poco recuperado'); expect(page.locator('main')).to_contain_text('Recuperación'); expect(page.locator('main .chart')).to_have_count(3); layout(page, 'cuerpo')
     page.locator('.plot .hit').nth(12).dispatch_event('pointerdown'); page.locator('.plot').first.focus(); page.keyboard.press('ArrowRight'); expect(page.locator('.readout').first).to_contain_text('7 h 30 min')
     page.locator('.seg [data-act=train][data-id=forma]').click(); expect(page.locator('main')).to_contain_text('1:31:20'); expect(page.locator('main')).to_contain_text('Según COROS'); layout(page, 'forma')
     page.locator('.seg [data-act=train][data-id=panel]').click(); layout(page, 'entreno con COROS')
@@ -334,7 +340,7 @@ def security(browser):
     journal = a.locator('#journalform textarea'); go(a, 'diario'); journal.fill('QA borrador <b>'); go(a, 'hoy'); go(a, 'diario'); expect(journal).to_have_value('QA borrador <b>')
     journal.fill('QA borrador final'); lock(a); assert 'borrador' not in a.evaluate("Object.values(localStorage).join('')"); enter(a, OLD); go(a, 'diario'); expect(journal).to_have_value('QA borrador final')
     a.locator('#journalform button.primary').click(); expect(a.locator('article .entry').first).to_have_text('QA borrador final'); expect(journal).to_have_value('')
-    go(a, 'objetivos'); a.locator('[data-act=goal]').click(); a.locator('#gdesc').fill('QA a medias'); lock(a); enter(a, OLD); go(a, 'objetivos'); a.locator('[data-act=goal]').click(); expect(a.locator('#gdesc')).to_have_value('QA a medias'); a.locator('[data-discard]').click(); wait(a, "!Object.keys(s.drafts).length")
+    go(a, 'objetivos'); a.locator('[data-act=goalView]').click(); a.locator('#sheet [data-act=goal]').click(); a.locator('#gdesc').fill('QA a medias'); lock(a); enter(a, OLD); go(a, 'objetivos'); a.locator('[data-act=goalView]').click(); a.locator('#sheet [data-act=goal]').click(); expect(a.locator('#gdesc')).to_have_value('QA a medias'); a.locator('[data-discard]').click(); wait(a, "!Object.keys(s.drafts).length")
     # Dos pestañas
     b = context.new_page(); enter(b, OLD); add_task(b, 'QA desde B'); wait(a, "s.tasks.some(t=>t.text==='QA desde B')"); add_task(a, 'QA desde A'); wait(b, "s.tasks.some(t=>t.text==='QA desde A')")
     go(a, 'diario'); journal.fill('QA compartido'); wait(b, "s.drafts.journalform?.text==='QA compartido'"); a.locator('#journalform button.primary').click(); wait(b, "!s.drafts.journalform"); add_task(b, 'QA posterior'); wait(a, "s.tasks.some(t=>t.text==='QA posterior') && !s.drafts.journalform")
