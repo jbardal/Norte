@@ -1,0 +1,7 @@
+__pycache__/
+dist/
+*.json
+!manifest.json
+*.csv
+*.ics
+.env*
