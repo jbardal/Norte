@@ -101,11 +101,12 @@ async function corosUpdate(work=()=>Coros.sync()){
   const job=work();render();
   try{const r=await job;if(!unlocked||locking||!r)return;refreshView();
     if(r.odd)toast('COROS ha respondido con un formato que no reconozco. Mira el informe en Ajustes.');
+    else if(r.empty)toast('COROS no tiene entrenamientos de este año. Comprueba que el reloj esté sincronizado.');
     else toast(r.added?`${plural(r.added,'entrenamiento nuevo','entrenamientos nuevos')} de COROS`:'COROS al día');
   }catch(err){if(unlocked&&!locking){refreshView();if(err.message!=='Bloqueado')toast(err.message)}}
 }
 function refreshView(){if(!$('#view').contains(document.activeElement)||!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))render()}
-function corosAuto(){if(Coros.arriving||s.coros?.access&&Date.now()-Date.parse(s.coros.last||0)>3600000)corosUpdate(()=>Coros.unlockedNow())}
+function corosAuto(){if(Coros.arriving||Coros.due())corosUpdate(()=>Coros.unlockedNow())}
 async function importTraining(files){
   let all=[],skipped=0;const errors=[];toast('Leyendo entrenamientos…');
   for(const f of files){try{const r=await Training.readFile(f);all.push(...r.items);skipped+=r.skipped}catch(err){errors.push(`${f.name}: ${err.message}`)}}

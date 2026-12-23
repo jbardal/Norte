@@ -13,4 +13,4 @@
 - Conexión directa desde el navegador con OAuth y PKCE, sin servidor ni claves en el código. Solo lectura.
 - Entrenamientos, pulso y desnivel de las carreras recientes, sueño, VFC, recuperación y previsiones de marca.
 - El permiso se guarda en la caja cifrada y no se incluye en las copias exportadas.
-- Los formatos salen de la guía oficial (github.com/coroslab/COROS-MCP). Los que la guía no muestra (VFC y EvoLab) son una suposición hasta probarlos con una cuenta real; el informe técnico de Ajustes sirve para ajustarlos.
+- Las respuestas llegan como texto codificado en JSON. Formatos confirmados con una cuenta real: recuperación, carga y previsiones. El listado de entrenamientos, el sueño y la VFC siguen la guía oficial (github.com/coroslab/COROS-MCP); el informe técnico de Ajustes sirve para ajustarlos.

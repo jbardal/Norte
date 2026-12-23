@@ -189,10 +189,10 @@ def coros(browser):
         elif name == 'querySleepOverview':
             text = f'Sleep Overview\n\n{ago(0)}\nSleep Score: 88\nDaily Sleep: 7h 30min'
         elif name == 'querySleepHrv':
-            text = f'{ago(0)}\nAverage HRV: 61 ms'
+            text = f'Sleep HRV — {ago(6)} to {ago(0)}\n====\nNote: x\n\n{ago(0)}\nAverage HRV: 61 ms'
         elif name == 'queryEvoLab':
-            text = dict(recovery='Recovery: 35%', overview='VO2 max: 54\nHalf Marathon: 1:31:20', trainingLoad='Load Ratio: 1.1')[args['section']]
-        body = dict(jsonrpc='2.0', id=1, result=dict(content=[dict(type='text', text=text)]))
+            text = dict(recovery='Recovery: 35%', overview='VO2max: 54\nHalf Marathon Prediction: 1:31:20', trainingLoad=f'{ago(0)}\nComment: Optimized\nLoad Ratio: 1.10')[args['section']]
+        body = dict(jsonrpc='2.0', id=1, result=dict(content=[dict(type='text', text=json.dumps(text))]))
         if name == 'querySleepHrv':
             return send('event: message\ndata: ' + json.dumps(body) + '\n\n', kind='text/event-stream')
         return send(body)
@@ -210,6 +210,7 @@ def coros(browser):
     expect(page.locator('main')).to_contain_text('poco recuperado'); expect(page.locator('main')).to_contain_text('7 h 30 min'); layout(page, 'hoy con COROS')
     go(page, 'entreno'); expect(page.locator('main')).to_contain_text('1:31:20'); expect(page.locator('main')).to_contain_text('61 ms'); layout(page, 'entreno con COROS')
     assert 'qa-uno' not in page.evaluate("Object.values(localStorage).join('')")
+    assert 'Outdoor Run' in page.evaluate("Coros.samples.find(x=>x.startsWith('querySportRecords'))")
     # Lo eliminado no vuelve y el permiso caducado se renueva solo
     page.locator('main [data-kind=activities][data-id="coros:111"]').click(); wait(page, 's.activities.length===1 && storeOK'); state['token'] = 'otro'
     page.locator('main [data-act=corosSync]').click(); wait(page, "s.coros.access==='qa-dos' && storeOK && !Coros.busy"); toast(page, 'COROS al día'); assert calls.count('refresh_token') == 1 and page.evaluate('s.activities.length') == 1

@@ -62,3 +62,13 @@ test('COROS: lee los ejemplos de la guía oficial y variantes',()=>{
   assert.ok(!/[1-9]|León/.test(C.mask('Location: León | Distance: 12.03 km')));
   assert.equal(C.parseRecords('No records').items.length,0);
 });
+test('COROS: respuestas reales, codificadas como cadena JSON',()=>{
+  const C=require('./coros.js'),wire=t=>C.plain(JSON.stringify(t));
+  assert.equal(wire('a\nb'),'a\nb');assert.equal(C.plain('a\nb'),'a\nb');assert.equal(C.plain('"roto'),'"roto');
+  assert.equal(C.parseRecords(wire('Sport Records — 2026-12-01 to 2026-12-20 (1 records)\n\n1. Outdoor Run(100) — 2026-12-03\n   Duration: 50:00 | Distance: 10.00 km')).items[0].a.km,10);
+  assert.deepEqual(C.parseFacts(wire('Fitness Assessment Overview\n====\n\nVO2max: 54\nRunning Level: 81\nThreshold Pace: 4:21 /km\n5 km Prediction: 19:55\n10 km Prediction: 41:30\nHalf Marathon Prediction: 1:31:20\nMarathon Prediction: 3:14:00')),{vo2:'54',level:'81',tpace:'4:21',p10:'41:30',p21:'1:31:20',p42:'3:14:00'});
+  assert.deepEqual(C.parseFacts(wire('Recovery Status\n====\n\nRecovery: 92%\nLevel: Fresh\nEstimated Full Recovery: 3h')),{recovery:'92%',full:'3h'});
+  assert.deepEqual(C.parseLoad(wire('Training Load Assessment\n====\n\n2026-12-22\nComment: Maintaining\nLoad Ratio: 0.95\n\n2026-12-23\nComment: Optimized\nLoad Ratio: 1.10\n\n2026-12-21\nComment: Performance\nLoad Ratio: 0.80')),{load:'Óptima',ratio:'1.10'});
+  assert.equal(C.parseSleep(wire('Sleep Overview\n====\nNote: dates\n\n2026-12-23\nSleep Score: 80\nDaily Sleep: 7h 5min'))[0].hours,7.08);
+  assert.equal(C.parseHrv(wire('Sleep HRV — 2026-12-17 to 2026-12-23\n====\nNote: x\n\n2026-12-22\nAverage: 58 ms\n\n2026-12-23\nAverage: 61 ms')).hrv,61);
+});

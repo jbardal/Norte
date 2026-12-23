@@ -29,17 +29,25 @@ const Coros=(()=>{
     }
     return {items,skipped};
   }
+  /** COROS envía el texto como una cadena JSON: entre comillas y con «\\n» en lugar de saltos de línea. */
+  function plain(text){for(let i=0;i<2&&/^\s*"/.test(text);i++){try{const v=JSON.parse(text);if(typeof v!=='string')break;text=v}catch{break}}return text.replace(/\r\n?/g,'\n')}
   /** Trozos de texto encabezados por una fecha: [[fecha, texto]]. */
   function byDate(text){const out=[];for(const line of text.split('\n')){const d=line.match(/^\W*(?:Date:?\s*)?(20\d\d-\d\d-\d\d)\b(?!\s+\d\d:\d\d)/);if(d)out.push([d[1],line.slice(d[0].length)]);else if(out.length)out.at(-1)[1]+='\n'+line}return out}
   function parseSleep(text){
     return byDate(text).flatMap(([date,t])=>{const v=field(t,'Daily Sleep')||field(t,'Main Sleep')||field(t,'Total Sleep'),h=v?seconds(v)/3600:0,score=Number(field(t,'Sleep Score')?.match(/\d+/)?.[0]);return h>0&&h<=24?[{date,hours:Math.round(h*100)/100,...(score>0&&score<=100?{score}:{})}]:[]});
   }
   function parseHrv(text){
-    const days=byDate(text).flatMap(([date,t])=>{const n=Number(t.match(/HRV[^\d\n]*?(\d+(?:\.\d+)?)/i)?.[1]);return n>0&&n<400?[{date,hrv:Math.round(n)}]:[]}).sort((a,b)=>b.date.localeCompare(a.date));
+    const days=byDate(text).flatMap(([date,t])=>{const n=Number((t.match(/HRV[^\d\n]*?(\d+(?:\.\d+)?)/i)||t.match(/(\d+(?:\.\d+)?)\s*ms\b/i))?.[1]);return n>0&&n<400?[{date,hrv:Math.round(n)}]:[]}).sort((a,b)=>b.date.localeCompare(a.date));
     return days[0]||null;
   }
-  const FACTS=[['recovery','Recuperación','(?:Current )?Recovery(?: Percentage| Status| Rate)?',/\d+(?:\.\d+)?\s*%/],['full','Recuperación completa','(?:Estimated )?(?:Time to )?Full Recovery(?: Time)?|Estimated Time to Full Recovery',/\d.*/],['vo2','VO₂ máx.','(?:Running )?VO.? ?max',/\d+(?:\.\d+)?/],['level','Nivel de carrera','Running (?:Level|Performance|Fitness)',/\d+(?:\.\d+)?/],['tpace','Ritmo umbral','(?:Lactate )?Threshold Pace',/\d+[:'′]\d\d/],['thr','Pulso umbral','(?:Lactate )?Threshold (?:Heart Rate|HR)',/\d+/],['p10','Previsión 10 km','10 ?K(?:m)?',/\d+:[\d:]+/],['p21','Previsión media','Half[- ]Marathon',/\d+:[\d:]+/],['p42','Previsión maratón','(?:Full )?Marathon',/\d+:[\d:]+/],['ratio','Relación de carga','(?:Training )?Load Ratio',/\d+(?:\.\d+)?\s*%?/]];
+  const FACTS=[['recovery','Recuperación','(?:Current )?Recovery(?: Percentage| Status| Rate)?',/\d+(?:\.\d+)?\s*%/],['full','Recuperación completa','(?:Estimated )?(?:Time to )?Full Recovery(?: Time)?|Estimated Time to Full Recovery',/\d.*/],['vo2','VO₂ máx.','(?:Running )?VO.? ?max',/\d+(?:\.\d+)?/],['level','Nivel de carrera','Running (?:Level|Performance|Fitness)',/\d+(?:\.\d+)?/],['tpace','Ritmo umbral','(?:Lactate )?Threshold Pace',/\d+[:'′]\d\d/],['thr','Pulso umbral','(?:Lactate )?Threshold (?:Heart Rate|HR)',/\d+/],['p10','Previsión 10 km','10 ?K(?:m)?(?: Prediction)?',/\d+:[\d:]+/],['p21','Previsión media','Half[- ]Marathon(?: Prediction)?',/\d+:[\d:]+/],['p42','Previsión maratón','(?:Full )?Marathon(?: Prediction)?',/\d+:[\d:]+/],['load','Carga reciente','Load Assessment',/.+/],['ratio','Relación de carga','(?:Training )?Load Ratio',/\d+(?:\.\d+)?\s*%?/]];
   function parseFacts(text){const out={};for(const [key,,names,shape] of FACTS){const v=field(text,names)?.match(shape)?.[0];if(v)out[key]=v.trim().slice(0,40)}return out}
+  const LOAD={maintaining:'Mantenimiento',optimized:'Óptima',performance:'Rendimiento',excessive:'Excesiva',resuming:'Retomando',decreasing:'En descenso'};
+  /** La carga llega día a día y sin orden garantizado: cuenta la más reciente. */
+  function parseLoad(text){
+    const last=byDate(text).sort((a,b)=>b[0].localeCompare(a[0]))[0];if(!last)return parseFacts(text);
+    const out=parseFacts(last[1]),c=field(last[1],'Comment');if(c)out.load=LOAD[c.toLowerCase()]||c.slice(0,30);return out;
+  }
   /** Muestra de la respuesta sin cifras, sitios ni nombres, para ajustar la lectura si COROS cambia el formato. */
   const mask=t=>t.split('\n').slice(0,40).map(l=>l.replace(/((?:location|place|name|title|device|note|city)[^:|\n]*[:=])[^|]*/ig,'$1 …').replace(/\d/g,'0')).join('\n').slice(0,2500);
 
@@ -92,8 +100,9 @@ const Coros=(()=>{
     return j.result;
   }
   async function call(name,args){
-    const r=await rpc('tools/call',{name,arguments:args}),text=(r.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('\n');
-    if(!samples.some(x=>x.startsWith(name+(args.section||'')+'\n')))samples.push(name+(args.section||'')+'\n'+mask(text));
+    const r=await rpc('tools/call',{name,arguments:args}),text=(r.content||[]).filter(c=>c.type==='text').map(c=>plain(c.text)).join('\n');
+    // Por herramienta se guarda la respuesta más larga: las vacías no enseñan el formato.
+    const title=[name,args.section].filter(Boolean).join(' ')+'\n',sample=title+mask(text),i=samples.findIndex(x=>x.startsWith(title));if(i<0)samples.push(sample);else if(sample.length>samples[i].length)samples[i]=sample;
     if(r.isError)throw Error('COROS no ha podido responder a la consulta.');
     return text;
   }
@@ -101,7 +110,8 @@ const Coros=(()=>{
 
   async function sync(){return busy??=run().finally(()=>{busy=null})}
   async function run(){
-    const c=s.coros,today=T.localDay(new Date()),compact=d=>d.replaceAll('-',''),alive=()=>{if(!unlocked||locking||s.coros!==c)throw Error('Bloqueado')};samples=[];
+    const c=s.coros;if(c.reader!==2)delete c.last; // Las versiones que leían mal repiten la primera carga.
+    const first=!c.last,today=T.localDay(new Date()),compact=d=>d.replaceAll('-',''),alive=()=>{if(!unlocked||locking||s.coros!==c)throw Error('Bloqueado')};samples=[];
     if(c.expires<Date.now()+60000&&c.refresh)await renew();
     // Primera vez: el año en curso y al menos 90 días. Después, desde una semana antes de la última lectura.
     const year=today.slice(0,4)+'-01-01',old=T.addDays(today,-90);let from=c.last?T.addDays(c.last.slice(0,10),-7):year<old?year:old;
@@ -114,23 +124,24 @@ const Coros=(()=>{
     await pool(fresh.filter(x=>x.a.sport==='run'&&x.id&&x.code&&x.a.date>=recent).sort((a,b)=>b.a.date.localeCompare(a.a.date)).slice(0,25),async x=>{try{const m=parseMetrics(await call('queryActivitySummary',{labelId:x.id,sportType:x.code}));if(m.hr>=30&&m.hr<=250)x.a.hr=Math.round(m.hr);if(m.elev>0&&m.elev<20000)x.a.elev=Math.round(m.elev)}catch{/* Se guarda sin esos datos. */}});
     const soft=async(name,args,read)=>{try{return read(await call(name,args))}catch{return null}};
     const sleepFrom=c.last?T.addDays(c.last.slice(0,10),-3):T.addDays(today,-27);
-    const [sleep,hrv,recovery,fitness,load]=await Promise.all([soft('querySleepOverview',{startDate:compact(sleepFrom),endDate:compact(today)},parseSleep),soft('querySleepHrv',{days:7},parseHrv),soft('queryEvoLab',{section:'recovery'},parseFacts),soft('queryEvoLab',{section:'overview'},parseFacts),soft('queryEvoLab',{section:'trainingLoad',days:7},parseFacts)]);alive();
+    const [sleep,hrv,recovery,fitness,load]=await Promise.all([soft('querySleepOverview',{startDate:compact(sleepFrom),endDate:compact(today)},parseSleep),soft('querySleepHrv',{days:7},parseHrv),soft('queryEvoLab',{section:'recovery'},parseFacts),soft('queryEvoLab',{section:'overview'},parseFacts),soft('queryEvoLab',{section:'trainingLoad',days:7},parseLoad)]);alive();
     const m=T.merge(s.activities,fresh.map(x=>x.a),s.logs);s.activities=m.activities;s.logs=m.logs;
     for(const n of sleep||[]){const id='coros-sleep:'+n.date;if(hidden.has(id)||s.logs.some(l=>l.type==='sleep'&&l.date===n.date&&l.id!==id))continue;s.logs=s.logs.filter(l=>l.id!==id);s.logs.push({id,type:'sleep',date:n.date,value:n.hours})}
     c.body={date:today,...fitness,...load,...recovery,...(hrv?{hrv:hrv.hrv,hrvDate:hrv.date}:{}),...(sleep?.length?(({date,hours,score})=>({sleepDate:date,sleep:hours,score}))(sleep.slice().sort((a,b)=>b.date.localeCompare(a.date))[0]):{})};
-    if(!odd)c.last=new Date().toISOString();
+    if(!odd){c.last=new Date().toISOString();c.reader=2}
     if(!await save())throw Error('No se pudo guardar.');
-    return {added:m.added,replaced:m.replaced,skipped,odd};
+    return {added:m.added,replaced:m.replaced,skipped,odd,empty:first&&!parsed.some(p=>p.items.length)};
   }
   /** Tras abrir la caja: guarda la conexión recién autorizada o actualiza si hace más de una hora. */
   async function unlockedNow(){
     if(arriving){const job=arriving;arriving=null;const t=await job;if(!unlocked||locking)return null;s.coros={...(s.coros||{}),...t};delete s.coros.last;await save();return sync()}
-    if(s.coros?.access&&Date.now()-Date.parse(s.coros.last||0)>3600000)return sync();
+    if(due())return sync();
     return null;
   }
+  const due=()=>!!s.coros?.access&&(s.coros.reader!==2||Date.now()-Date.parse(s.coros.last||0)>3600000);
   async function disconnect(){const c=s.coros;delete s.coros;await save();if(c?.refresh)try{await post(c.base+'/oauth2/revoke',{token:c.refresh,token_type_hint:'refresh_token',client_id:c.clientId})}catch{return false}return true}
   function hide(id){if(s.coros&&/^coros/.test(id))(s.coros.hidden??=[]).push(id)}
   function show(id){if(s.coros?.hidden)s.coros.hidden=s.coros.hidden.filter(x=>x!==id)}
-  return {FACTS,parseRecords,parseMetrics,parseSleep,parseHrv,parseFacts,mask,connect,arrive,sync,unlockedNow,disconnect,hide,show,get arriving(){return !!arriving},get busy(){return !!busy},get samples(){return samples}};
+  return {FACTS,plain,parseLoad,due,parseRecords,parseMetrics,parseSleep,parseHrv,parseFacts,mask,connect,arrive,sync,unlockedNow,disconnect,hide,show,get arriving(){return !!arriving},get busy(){return !!busy},get samples(){return samples}};
 })();
 if(typeof module!=='undefined')module.exports=Coros;
