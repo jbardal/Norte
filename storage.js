@@ -9,6 +9,7 @@ const STATUSES=['En curso','Pendiente','En pausa','Mantenimiento','Conseguido'],
 function validateNew(x){
   const list=(k,ok)=>{if(x[k]!==undefined&&!(Array.isArray(x[k])&&x[k].every(i=>record(i)&&typeof i.id==='string'&&ok(i))))throw Error('Datos inválidos: '+k)};
   const text=v=>typeof v==='string',optional=(v,ok)=>v===undefined||ok(v),range=(a,b)=>v=>typeof v==='number'&&Number.isFinite(v)&&v>=a&&v<=b;
+  if(x.coros!==undefined&&(!record(x.coros)||(x.coros.base!==undefined&&!/^https:\/\/mcp(eu|us)\.coros\.com$/.test(x.coros.base))))throw Error('Conexión inválida');
   list('habitList',i=>text(i.text)&&optional(i.archived,v=>typeof v==='boolean'));
   list('milestones',i=>text(i.title)&&validDate(i.date));
   list('races',i=>text(i.name)&&range(.1,1000)(i.km)&&(i.date===''||validDate(i.date))&&optional(i.sec,range(1,864000)));
@@ -81,7 +82,7 @@ async function changePassword(current,next,repeat){
   });
   queue=job.catch(()=>{});return job;
 }
-async function exportVault(){await queue;return JSON.stringify(await Vault.seal(vaultKey,vaultSalt,{...s,kind:'backup'}))}
+async function exportVault(){await queue;return JSON.stringify(await Vault.seal(vaultKey,vaultSalt,{...s,coros:undefined,kind:'backup'}))}
 
 // Si no se puede guardar, los cambios se apartan cifrados para poder bloquear siempre.
 async function rescueUnsaved(){

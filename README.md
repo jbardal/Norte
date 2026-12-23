@@ -26,3 +26,7 @@ Cada cambio en `main` se publica si todas las pruebas pasan.
 ## Foto y frase del día
 
 `daily.js` elige una foto y una frase según la fecha local. Las frases son originales. Las fotos son de dominio público o CC0; autor y origen en [photos/CREDITOS.md](photos/CREDITOS.md). Se sirven desde la propia app y se guardan para verlas sin conexión.
+
+## COROS
+
+`coros.js` lee entrenamientos, sueño y recuperación de la cuenta de COROS que el usuario autorice. El navegador habla directamente con `mcpeu.coros.com` o `mcpus.coros.com`; no hay servidor intermedio. Detalles en [ROADMAP.md](ROADMAP.md).

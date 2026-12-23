@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; manifest-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; manifest-src 'self'; connect-src 'self' https://mcp.coros.com https://mcpeu.coros.com https://mcpus.coros.com; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#E9F0F4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0B1C2C" media="(prefers-color-scheme: dark)">
 <meta name="referrer" content="no-referrer">
@@ -25,6 +25,6 @@
 <dialog id="modal" aria-labelledby="modalTitle"></dialog>
 <input id="importFile" type="file" accept="application/json,.json" hidden aria-label="Archivo de copia">
 <input id="trainingFile" type="file" multiple hidden aria-label="Archivos de entrenamiento">
-<script src="vault.js"></script><script src="storage.js"></script><script src="training.js"></script><script src="session.js"></script><script src="daily.js"></script><script src="views.js"></script><script src="app.js"></script><script src="gate.js"></script>
+<script src="vault.js"></script><script src="storage.js"></script><script src="training.js"></script><script src="coros.js"></script><script src="session.js"></script><script src="daily.js"></script><script src="views.js"></script><script src="app.js"></script><script src="gate.js"></script>
 </body>
 </html>

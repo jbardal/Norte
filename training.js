@@ -171,6 +171,6 @@ const Training=(()=>{
     for(const d of days){const p=x.get(d)-ax,q=y.get(d)-ay;xx+=p*p;yy+=q*q;xy+=p*q}
     return {n,r:xx&&yy?round(xy/Math.sqrt(xx*yy)):null};
   }
-  return {parseTime,fmtTime,fmtPace,parseDate,fromCsv,fromXml,fromFit,readFile,merge,yearProgress,weeks,summary,predict,correlation,addDays,monday,localDay};
+  return {make,sportOf,parseTime,fmtTime,fmtPace,parseDate,fromCsv,fromXml,fromFit,readFile,merge,yearProgress,weeks,summary,predict,correlation,addDays,monday,localDay};
 })();
 if(typeof module!=='undefined')module.exports=Training;

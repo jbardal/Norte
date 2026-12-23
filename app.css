@@ -61,13 +61,11 @@ label{display:block;font-size:15px;font-weight:600;margin:16px 0 6px}
 .dots{display:flex;gap:4px}
 .dots b{width:8px;height:8px;border-radius:50%;background:var(--linea)}
 .dots b.on{background:var(--fiordo)}
-/* Foto y frase del día: ocupa todo el ancho y es la imagen de la app */
-.hero{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;min-height:min(56vh,440px);margin:calc(-14px - env(safe-area-inset-top)) -20px 0;padding:calc(14px + env(safe-area-inset-top)) 20px 26px;color:#fff;background:#0F3B59;border-radius:0 0 30px 30px;overflow:hidden}
-.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
-.hero::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(#071a29a6 0,#071a2926 30%,#071a2959 55%,#071a29e0)}
-.hero-top{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:600}
-.hero .icon{background:#071a2980;color:#fff}
-.hero h1{font-size:clamp(28px,8.4vw,38px);text-shadow:0 1px 14px #071a2980}
+/* Foto y frase del día, enmarcadas */
+.hero{position:relative;margin:0;aspect-ratio:4/3;max-height:380px;width:100%;border-radius:26px;overflow:hidden;background:#0F3B59;box-shadow:0 14px 30px -18px #071a29b3}
+.hero img{width:100%;height:100%;object-fit:cover;display:block}
+.hero figcaption{position:absolute;inset:auto 0 0;padding:72px 20px 20px;color:#fff;font:750 clamp(22px,6.4vw,28px)/1.18 var(--titulo);letter-spacing:-.01em;text-wrap:balance;background:linear-gradient(transparent,#071a29a8 45%,#071a29e6)}
+.plainlist{margin:14px 0 0;padding-left:20px}.plainlist li{margin:6px 0}
 .focus{background:var(--placa);border-radius:22px;padding:18px 20px;margin-top:18px}
 .focus h2{margin:4px 0 0;overflow-wrap:anywhere}
 .focus p{font-size:15px;color:var(--bruma)}

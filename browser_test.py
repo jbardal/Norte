@@ -1,7 +1,8 @@
 """Recorrido completo con datos ficticios."""
-import json, os, re, sys, tempfile
+import base64, hashlib, json, os, re, sys
 from datetime import date, timedelta
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 from playwright.sync_api import sync_playwright, expect
 
 URL = os.environ.get('NORTE_URL', 'http://127.0.0.1:8765/')
@@ -107,7 +108,7 @@ def journey(browser, width, scheme):
     page.locator('[data-act=closeSheet]').click(); page.locator('label.check', has_text='QA leer').click(); wait(page, "s.checks[day()]?.[s.habitList[0].id]===true && storeOK")
     # Foto y frase del día
     wait(page, "$('.hero img').complete && $('.hero img').naturalWidth>800")
-    assert page.evaluate("$('.hero h1').textContent===dailyPick(day()).phrase && dailyPick(day()).photo!==dailyPick(Training.addDays(day(),1)).photo && dailyPick(day()).phrase!==dailyPick(Training.addDays(day(),1)).phrase")
+    assert page.evaluate("$('.hero figcaption').textContent===dailyPick(day()).phrase && dailyPick(day()).photo!==dailyPick(Training.addDays(day(),1)).photo && dailyPick(day()).phrase!==dailyPick(Training.addDays(day(),1)).phrase")
     # Registro rápido con errores comprensibles
     page.locator('#fab').click(); page.locator('#logtype').select_option('km'); layout(page, 'registrar')
     page.locator('#logvalue').fill('10,5'); page.locator('#logtime').fill('5:00'); page.locator('#sheet button.primary').click(); expect(page.locator('#sheet .error')).to_contain_text('ritmo')
@@ -146,6 +147,79 @@ def training(browser):
     page.locator('main [data-kind=activities]').first.click(); wait(page, 's.activities.length===17'); page.locator('#toast button').click(); wait(page, 's.activities.length===18')
     page.locator('header [data-act=importTraining]'); page.locator('.head [data-act=race]').click(); page.locator('#rdist').select_option('otra'); page.locator('#rname').fill('QA 15'); page.locator('#rkm').fill('15,5'); page.locator('#rtime').fill('1:10:00'); page.locator('#sheet button.primary').click(); wait(page, "s.races.some(r=>r.km===15.5&&r.sec===4200)")
     assert not errors, errors
+    context.close()
+
+
+def coros(browser):
+    """Permiso, vuelta, sincronización, caducidad y desconexión con un COROS simulado."""
+    context = browser.new_context(viewport=dict(width=390, height=844), accept_downloads=True); calls = []; state = dict(token='uno', deny=False)
+
+    def reply(route):
+        request = route.request; url = request.url; path = url.split('coros.com', 1)[1].split('?')[0]
+        head = {'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST,OPTIONS'}
+        send = lambda body, status=200, kind='application/json': route.fulfill(status=status, headers=head, content_type=kind, body=body if isinstance(body, str) else json.dumps(body))
+        if request.method == 'OPTIONS':
+            return send('')
+        if path.startswith('/.well-known'):
+            return send(dict(issuer='https://mcpeu.coros.com'))
+        if path == '/connect/register':
+            data = request.post_data_json; assert data['redirect_uris'] == [URL] and data['token_endpoint_auth_method'] == 'none'
+            return send(dict(client_id='qa-cliente'), 201)
+        if path == '/oauth2/authorize':
+            q = {k: v[0] for k, v in parse_qs(urlparse(url).query).items()}; assert q['code_challenge_method'] == 'S256' and q['redirect_uri'] == URL; state['challenge'] = q['code_challenge']
+            end = 'error=access_denied' if state['deny'] else 'code=qa-codigo'
+            return send(f"<a id=back href='{URL}?{end}&state={q['state']}'>volver</a>", kind='text/html')
+        if path == '/oauth2/token':
+            q = {k: v[0] for k, v in parse_qs(request.post_data).items()}; calls.append(q['grant_type'])
+            if q['grant_type'] == 'authorization_code':
+                assert base64.urlsafe_b64encode(hashlib.sha256(q['code_verifier'].encode()).digest()).rstrip(b'=').decode() == state['challenge']
+            else:
+                state['token'] = 'dos'
+            return send(dict(access_token='qa-' + state['token'], refresh_token='qa-renovar', expires_in=2592000))
+        if path == '/oauth2/revoke':
+            calls.append('revoke'); return send('')
+        assert path == '/mcp'
+        if request.headers['authorization'] != 'Bearer qa-' + state['token']:
+            return send({}, 401)
+        p = request.post_data_json['params']; name, args = p['name'], p['arguments']; calls.append(name); text = 'No data'
+        if name == 'querySportRecords' and args['startDate'] <= ago(3).replace('-', '') <= args['endDate']:
+            text = f'Sport Records (2 records)\n\n1. Outdoor Run(100) — {ago(3)}\n   Duration: 50:00 | Distance: 10.00 km\n   labelId: 111 | sportType: 100\n\n2. <img src=x onerror=window.pwn=1>(402) — {ago(3)}\n   Duration: 40:00\n   labelId: 222 | sportType: 402\n'
+        elif name == 'queryActivitySummary':
+            text = 'Average Heart Rate: 151 bpm\nElevation Gain: 85 m'
+        elif name == 'querySleepOverview':
+            text = f'Sleep Overview\n\n{ago(0)}\nSleep Score: 88\nDaily Sleep: 7h 30min'
+        elif name == 'querySleepHrv':
+            text = f'{ago(0)}\nAverage HRV: 61 ms'
+        elif name == 'queryEvoLab':
+            text = dict(recovery='Recovery: 35%', overview='VO2 max: 54\nHalf Marathon: 1:31:20', trainingLoad='Load Ratio: 1.1')[args['section']]
+        body = dict(jsonrpc='2.0', id=1, result=dict(content=[dict(type='text', text=text)]))
+        if name == 'querySleepHrv':
+            return send('event: message\ndata: ' + json.dumps(body) + '\n\n', kind='text/event-stream')
+        return send(body)
+    context.route(re.compile(r'https://mcp\w*\.coros\.com/'), reply)
+    page = context.new_page(); errors = []; page.on('pageerror', lambda e: errors.append(str(e)))
+
+    def authorise():
+        go(page, 'entreno'); page.locator('main [data-act=corosInfo]').click(); layout(page, 'conectar'); page.locator('#sheet [data-act=corosConnect]').click(); page.locator('#back').click(); page.locator('#gatepass').wait_for(); assert page.url == URL and not page.evaluate("localStorage.getItem('norte.coros.pending')")
+    enter(page, OLD); import_setup(page); add_task(page, 'QA antes de salir')
+    state['deny'] = True; authorise(); enter(page, OLD); toast(page, 'cancelado'); assert not page.evaluate('!!s.coros'); state['deny'] = False
+    authorise(); expect(page.locator('#gate')).to_contain_text('Ya has vuelto de COROS'); enter(page, OLD)
+    wait(page, 's.coros?.last && s.activities.length===2 && storeOK'); toast(page, '2 entrenamientos nuevos')
+    run = page.evaluate("s.activities.find(a=>a.id==='coros:111')"); assert (run['km'], run['sec'], run['hr'], run['elev'], run['date']) == (10, 3000, 151, 85, ago(3)), run
+    assert page.evaluate("s.tasks.some(t=>t.text==='QA antes de salir') && series('sleep').at(-1).value===7.5 && s.activities.find(a=>a.id==='coros:222').sport==='gym'")
+    expect(page.locator('main')).to_contain_text('poco recuperado'); expect(page.locator('main')).to_contain_text('7 h 30 min'); layout(page, 'hoy con COROS')
+    go(page, 'entreno'); expect(page.locator('main')).to_contain_text('1:31:20'); expect(page.locator('main')).to_contain_text('61 ms'); layout(page, 'entreno con COROS')
+    assert 'qa-uno' not in page.evaluate("Object.values(localStorage).join('')")
+    # Lo eliminado no vuelve y el permiso caducado se renueva solo
+    page.locator('main [data-kind=activities][data-id="coros:111"]').click(); wait(page, 's.activities.length===1 && storeOK'); state['token'] = 'otro'
+    page.locator('main [data-act=corosSync]').click(); wait(page, "s.coros.access==='qa-dos' && storeOK && !Coros.busy"); toast(page, 'COROS al día'); assert calls.count('refresh_token') == 1 and page.evaluate('s.activities.length') == 1
+    go(page, 'hoy'); page.locator('[data-act=settings]').click(); layout(page, 'ajustes con COROS'); page.locator('[data-act=corosReport]').click(); report = page.locator('#prompt2').input_value(); assert 'querySportRecords' in report and not re.search('[1-9]', report), report; layout(page, 'informe'); page.locator('#sheet button.primary').click()
+    # La copia no lleva el permiso
+    exported = page.evaluate("(async()=>JSON.stringify((await Vault.open(%s,JSON.parse(await exportVault()))).state))()" % json.dumps(OLD)); assert 'coros:222' in exported and 'qa-dos' not in exported and 'qa-renovar' not in exported
+    page.locator('[data-act=corosOff]').click(); toast(page, 'COROS desconectado'); assert 'revoke' in calls and page.evaluate('!s.coros && s.activities.length===1')
+    # Un código que no hemos pedido se rechaza
+    before = calls.count('authorization_code'); page.goto(URL + '?code=ajeno&state=ajeno'); enter(page, OLD); toast(page, 'caducado'); assert calls.count('authorization_code') == before and not page.evaluate('!!s.coros')
+    assert not page.evaluate('!!window.pwn') and not errors, errors
     context.close()
 
 
@@ -205,5 +279,6 @@ with sync_playwright() as p:
         for width, scheme in ((320, 'light'), (390, 'dark'), (430, 'light')):
             print(name, width, scheme, flush=True); journey(browser, width, scheme)
         print(name, 'training', flush=True); training(browser)
+        print(name, 'coros', flush=True); coros(browser)
         print(name, 'security', flush=True); security(browser)
         browser.close()

@@ -35,3 +35,30 @@ test('foto y frase: sin huecos, sin repetir pareja en dos años y todas las foto
   const D=require('./daily.js'),fs=require('node:fs'),seen=new Set();
   for(let i=0;i<774;i++){const p=D.dailyPick(T.addDays('2026-12-23',i));assert.ok(p.phrase&&fs.existsSync(p.photo),p.photo);seen.add(p.photo+p.phrase)}
   assert.equal(seen.size,774);assert.equal(new Set(D.PHRASES).size,D.PHRASES.length)});
+test('COROS: lee los ejemplos de la guía oficial y variantes',()=>{
+  const C=require('./coros.js');
+  const r=C.parseRecords(`Sport Records — 2026-09-19 to 2026-10-18 (3 records)
+
+1. Sport(9807) — 2026-10-03
+   Duration: 2:12:38 | Distance: 12.03 km
+   Average Pace: 11:01 /km
+
+2. Outdoor Run(100) — 2026-10-05
+   Duration: 52:30 | Distance: 10.50 km
+   labelId: 478123456789012345 | sportType: 100 | startTimestamp: 1791180000 | endTimestamp: 1791183150
+
+3. Strength(402) — 2026-10-06
+   Duration: 45:10
+`);
+  assert.equal(r.items.length,3);assert.equal(r.skipped,0);
+  const [a,b,c]=r.items.map(x=>x.a);
+  assert.deepEqual([a.sport,a.km,a.sec,a.date,a.start],['other',12.03,7958,'2026-10-03',undefined]);
+  assert.deepEqual([b.id,b.sport,b.km,b.sec,b.date],['coros:478123456789012345','run',10.5,3150,'2026-10-05']);
+  assert.deepEqual([c.sport,c.km,c.sec],['gym',0,2710]);
+  assert.deepEqual(C.parseMetrics('Workout Time: 2:12:38\nDistance: 1,012.5 m\nAverage Heart Rate: 76 bpm\nElevation Gain: 120 m'),{km:1.0125,sec:7958,hr:76,elev:120});
+  assert.deepEqual(C.parseSleep('Sleep Overview\n\n2026-10-15\nSleep Score: 91\nDaily Sleep: 7h 57min (incl. naps)\nMain Sleep Window: 2026-10-15 00:28 - 2026-10-15 08:30\nNaps Total: 0 min'),[{date:'2026-10-15',hours:7.95,score:91}]);
+  assert.deepEqual(C.parseHrv('Sleep HRV\n2026-10-14\nAverage HRV: 58 ms\n2026-10-15\nAverage HRV: 61 ms\nNormal Range: 50-70 ms'),{date:'2026-10-15',hrv:61});
+  assert.deepEqual(C.parseFacts('Recovery: 82%\nVO₂ max: 54\nHalf Marathon: 1:31:20\nMarathon: 3:12:00'),{recovery:'82%',vo2:'54',p21:'1:31:20',p42:'3:12:00'});
+  assert.ok(!/[1-9]|León/.test(C.mask('Location: León | Distance: 12.03 km')));
+  assert.equal(C.parseRecords('No records').items.length,0);
+});

@@ -11,7 +11,7 @@ function download(content,type,name){const u=URL.createObjectURL(new Blob([conte
 async function removeItem(kind,id){
   if(kind==='goals'){const old=s.goals[id];delete s.goals[id];closeSheet();undo=()=>{s.goals[id]=old};onboarding=true}
   else if(kind==='habitList'){const h=s.habitList.find(x=>x.id===id);h.archived=true;undo=()=>{const x=s.habitList.find(x=>x.id===id);if(x)delete x.archived};sheetHabits()}
-  else{const i=s[kind].findIndex(x=>x.id===id);if(i<0)return;const [item]=s[kind].splice(i,1);undo=()=>s[kind].splice(i,0,item)}
+  else{const i=s[kind].findIndex(x=>x.id===id);if(i<0)return;const [item]=s[kind].splice(i,1);Coros.hide(id);undo=()=>{Coros.show(id);s[kind].splice(i,0,item)}}
   const restore=undo;if(await save()){render();toast('Eliminado',true);undo=restore}else render();
 }
 const ACTIONS={
@@ -20,6 +20,9 @@ const ACTIONS={
   goal:b=>sheetGoal(b.dataset.id),newGoal:()=>sheetGoal(),habits:sheetHabits,targets:sheetTargets,milestone:sheetMilestone,race:b=>sheetRace(b.dataset.id),
   diary(b){diaryView=b.dataset.id;render()},remove:b=>removeItem(b.dataset.kind,b.dataset.id),
   async undo(){const f=undo;undo=null;if(!f)return;f();if($('#sheet').open&&$('.habitform'))sheetHabits();await commit('Recuperado')},
+  corosInfo:sheetCoros,corosSync:()=>corosUpdate(),corosReport:sheetCorosReport,
+  async corosConnect(b){b.disabled=true;const e=$('#sheet .error');e.textContent='Abriendo COROS…';try{await Coros.connect()}catch(err){e.textContent=err.message;b.disabled=false}},
+  async corosOff(){const ok=await Coros.disconnect();render();toast(ok?'COROS desconectado':'Desconectado aquí. Retira también el permiso en COROS.')},
   lock:lockVault,password:changePasswordDialog,import:()=>$('#importFile').click(),importTraining:()=>$('#trainingFile').click(),
   async export(){download(await exportVault(),'application/json','norte-copia-'+day()+'.json');s.lastExport=day();await commit('Comprueba que la copia está en Archivos')},
   async copyPrompt(){const p=$('#prompt');try{await navigator.clipboard.writeText(p.value);toast('Copiado')}catch{p.select();toast('Mantén pulsado para copiar el texto')}},
@@ -93,6 +96,16 @@ document.addEventListener('submit',async e=>{
 $('#sheet').addEventListener('cancel',e=>{e.preventDefault();closeSheet()});
 $('#sheet').addEventListener('click',e=>{if(e.target===e.currentTarget)closeSheet()});
 
+// COROS: al abrir se actualiza en silencio; con el botón, se cuenta el resultado.
+async function corosUpdate(work=()=>Coros.sync()){
+  const job=work();render();
+  try{const r=await job;if(!unlocked||locking||!r)return;refreshView();
+    if(r.odd)toast('COROS ha respondido con un formato que no reconozco. Mira el informe en Ajustes.');
+    else toast(r.added?`${plural(r.added,'entrenamiento nuevo','entrenamientos nuevos')} de COROS`:'COROS al día');
+  }catch(err){if(unlocked&&!locking){refreshView();if(err.message!=='Bloqueado')toast(err.message)}}
+}
+function refreshView(){if(!$('#view').contains(document.activeElement)||!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))render()}
+function corosAuto(){if(Coros.arriving||s.coros?.access&&Date.now()-Date.parse(s.coros.last||0)>3600000)corosUpdate(()=>Coros.unlockedNow())}
 async function importTraining(files){
   let all=[],skipped=0;const errors=[];toast('Leyendo entrenamientos…');
   for(const f of files){try{const r=await Training.readFile(f);all.push(...r.items);skipped+=r.skipped}catch(err){errors.push(`${f.name}: ${err.message}`)}}

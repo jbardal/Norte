@@ -7,11 +7,10 @@
 
 ## Pendiente
 - Prueba completa en un iPhone real.
-- Conexión automática con Strava (requiere suscripción y servidor).
 
-## COROS (comprobado el 23 de diciembre de 2026)
+## COROS (1.2)
 
-- Conexión directa desde el navegador, sin servidor: los metadatos OAuth, el punto de tokens y el MCP de COROS devuelven respuestas legibles a esta web (200 y 401 sin sesión).
-- El servidor anuncia clientes públicos con PKCE, así que no haría falta guardar ninguna clave secreta en el código.
-- Sin comprobar: el registro del cliente, la respuesta con sesión iniciada y el nombre exacto de cada herramienta. Requiere que el titular inicie sesión en COROS.
-- Los permisos obtenidos se guardarían dentro de la caja fuerte cifrada.
+- Conexión directa desde el navegador con OAuth y PKCE, sin servidor ni claves en el código. Solo lectura.
+- Entrenamientos, pulso y desnivel de las carreras recientes, sueño, VFC, recuperación y previsiones de marca.
+- El permiso se guarda en la caja cifrada y no se incluye en las copias exportadas.
+- Los formatos salen de la guía oficial (github.com/coroslab/COROS-MCP). Los que la guía no muestra (VFC y EvoLab) son una suposición hasta probarlos con una cuenta real; el informe técnico de Ajustes sirve para ajustarlos.
