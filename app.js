@@ -53,7 +53,8 @@ document.addEventListener('input',e=>{
   if(x.dataset.mood)out.textContent=WORDS[x.dataset.mood][n-1];else if(x.id==='simmonth'){simMonthly=n;out.textContent=euro(n);$('#simtext').textContent=simText(moneyFacts(day()),n)}else out.textContent=n+' %';
 });
 // Puntos del carrusel
-document.addEventListener('scroll',e=>{const c=e.target;if(!c.classList?.contains('carousel'))return;const i=Math.round(c.scrollLeft/(c.firstElementChild.offsetWidth+12));[...c.nextElementSibling.children].forEach((d,k)=>d.classList.toggle('on',k===i))},{capture:true,passive:true});
+document.addEventListener('scroll',e=>{const c=e.target;if(!c.classList?.contains('carousel'))return;const i=Math.round(c.scrollLeft/(c.firstElementChild.offsetWidth+12));[...c.nextElementSibling.children].forEach((d,k)=>d.classList.toggle('on',k===i));fitCarousel(c,i)},{capture:true,passive:true});
+document.addEventListener('toggle',e=>{const c=e.target.closest?.('.carousel');if(c)fitCarousel(c)},true);
 document.addEventListener('change',async e=>{
   const x=e.target;
   if(x.id==='bstatus'){$('#readbox').hidden=x.value!=='leido';$('#startbox').hidden=x.value!=='leyendo'}
@@ -62,7 +63,6 @@ document.addEventListener('change',async e=>{
   if(x.id==='scanFile'){const f=x.files[0];if(f)await scanPhoto(f);x.value='';return}
   if(x.dataset.mood){(s.mood[day()]??={})[x.dataset.mood]=Number(x.value);await save();return}
   if(x.dataset.book){const b=s.books.find(b=>b.id===x.dataset.book);if(b){b.progress=Number(x.value);await save()}return}
-  if(x.id==='lookdawn'){Look.set('dawn',x.checked);return}
   if(x.id==='looksize'){Look.set('size',Number(x.value));return}
   if(x.dataset.check){const d=x.dataset.date||day();(s.checks[d]??={})[x.dataset.check]=x.checked;await save();render();return}
   if(x.dataset.step){s.goals[x.dataset.id].steps.find(i=>i.id===x.dataset.step).done=x.checked;await save();render();sheetGoalView(x.dataset.id);return}

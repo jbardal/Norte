@@ -72,6 +72,7 @@ function relationsBlock(t){
 const stepDone=x=>x.auto?total(x.auto.type,x.auto.year)>=x.auto.value:!!x.done;
 function goalSteps(g){const l=s.goals[g.key]?.steps||[];return {list:l,done:l.filter(stepDone).length,next:l.find(x=>!stepDone(x))}}
 const segments=st=>`<span class="steps" role="img" aria-label="${st.done} de ${st.list.length} etapas">${st.list.map(x=>`<i class="${stepDone(x)?'on':''}"></i>`).join('')}</span>`;
+function goalLead(g){const st=goalSteps(g),x=st.next;return `<button class="lead goal" data-act="goalView" data-id="${esc(g.key)}"><span class="kick">En foco</span><h2>${esc(g.title)}</h2>${x||g.next?`<span>${esc(x?x.text:g.next)}</span>`:''}${st.list.length?segments(st):''}${x?.date||st.list.length?`<span class="foot"><span>${st.list.length?`${st.done} de ${plural(st.list.length,'etapa','etapas')}`:''}</span><span>${x?.date?inDays(x.date):''}</span></span>`:''}</button>`}
 function goalRow(g){const st=goalSteps(g),next=st.next?st.next.text+(st.next.date?`, ${inDays(st.next.date)}`:''):g.next;return `<li><button class="line" data-act="goalView" data-id="${esc(g.key)}"><span class="grow"><h3>${esc(g.title)}</h3>${next?`<span class="soft">${esc(next)}</span>`:''}${st.list.length?segments(st):''}</span><span class="soft">${st.list.length?`${st.done} de ${st.list.length}`:g.status==='En curso'?'':esc(g.status)}</span></button></li>`}
 /** Etapas a partir de datos que ya existen: la meta anual del indicador y las carreras con fecha. */
 function stepIdeas(g){

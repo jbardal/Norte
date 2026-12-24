@@ -46,10 +46,16 @@ const few=(title,text)=>`<section class="chart"><h3>${title}</h3><p class="soft"
 
 /** Panel: lo esencial arriba y todas las gráficas en un carrusel que se desliza. */
 const plots=html=>(html.match(/<section class="chart[^"]*">[\s\S]*?<\/section>/g)||[]).filter(x=>x.includes('class="plot'));
+/** El carrusel mide lo que la tarjeta visible, para no dejar huecos debajo. */
+function fitCarousel(c,i=Math.round(c.scrollLeft/(c.firstElementChild.offsetWidth+12))){const k=c.children[i];if(k)c.style.height=k.offsetHeight+10+'px'}
 function carousel(cards){return cards.length?`<div class="carousel" tabindex="0" role="group" aria-label="Gráficas, desliza para ver más">${cards.join('')}</div><div class="pages" aria-hidden="true">${cards.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div>`:''}
+/** La semana del plan en siete columnas: altura según kilómetros, relleno si ya está hecho. */
+function planStrip(t){
+  const w=Plan.week(s.plan,planRace(),planRaces(),Plan.reference(runs(),s.races,t),Training.monday(t)),max=Math.max(8,...w.days.map(d=>d.km||0)),did=d=>s.activities.some(a=>a.date===d)||runs().some(r=>r.date===d);
+  return `<span class="strip" role="img" aria-label="Semana de unos ${w.km} km">${w.days.map(d=>`<span class="${did(d.date)?'done':''} ${d.date===t?'now':''}"><i style="height:${d.km?Math.max(14,d.km/max*100):6}%"></i>${'LMXJVSD'[(new Date(d.date+'T12:00:00').getDay()+6)%7]}</span>`).join('')}</span>`}
 function trainPanel(list,t,says){
   const connected=s.coros?.access,race=planRace(),ref=Plan.reference(list,s.races,t),today=s.plan&&Plan.week(s.plan,race,planRaces(),ref,Training.monday(t)).days.find(d=>d.date===t),li=Plan.light({body:s.coros?.body,days:s.coros?.days,today:t,change:Training.summary(list,t).change});
-  const now=`<button class="chart light ${li.level} todayrow" data-act="train" data-id="plan"><i aria-hidden="true"></i><span><b class="title">${LIGHT[li.level][0]}</b><span class="soft">${today?`Hoy: ${esc(today.title.toLowerCase())}${today.km?`, ${fmt(today.km)} km`:''}`:'Crea tu plan de carrera'}</span></span></button>`;
+  const now=`<button class="lead" data-act="train" data-id="plan"><span class="light ${li.level}"><i aria-hidden="true"></i>${LIGHT[li.level][0]}</span>${today?`<span class="kick">Hoy</span><h2>${esc(today.title)}</h2>${today.km?`<span>${fmt(today.km)} km</span>`:''}${planStrip(t)}`:'<h2>Crea tu plan de carrera</h2>'}</button>`;
   if(!s.activities.length&&!list.length)return now+(connected?`<div class="note"><h3>COROS está conectado, pero no hay entrenamientos</h3><p class="soft">Toca Actualizar. Si sigue vacío, copia el informe técnico y envíamelo: dice qué ha respondido COROS, sin tus cifras.</p><div class="actions"><button data-act="corosSync">Actualizar</button><button data-act="corosReport">Informe técnico</button></div></div>`:corosPanel()+'<div class="note"><p>Tus gráficas aparecerán aquí en cuanto haya entrenamientos.</p></div>')+Charts.narrow(()=>carousel(plots(trainBody(t))));
   const cards=Charts.narrow(()=>{const a=plots(trainSummary(list,t)),f=plots(trainForm(list,t)),b=plots(trainBody(t));return [a[0],...f,...b,...a.slice(1)].filter(Boolean)});
   return now+trainWeek(list,t)+`<section class="block"><div class="head"><h2>Tus gráficas</h2><span class="soft">${plural(cards.length,'gráfica','gráficas')}</span></div>${carousel(cards)}</section>`+

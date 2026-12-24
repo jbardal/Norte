@@ -40,8 +40,6 @@ def enter(page, password):
         page.locator('#gateconfirm').fill(password)
     page.locator('#gateForm button').click()
     page.locator('main').wait_for(state='visible')
-    if page.locator('#dawn').count():
-        page.locator('#dawn').click(); expect(page.locator('#dawn')).to_have_count(0)
 
 
 def go(page, tab):
@@ -228,14 +226,16 @@ def grow(browser):
     page.evaluate("s.races.push({id:'p',name:'QA pasada',km:21.0975,date:Training.addDays(day(),-10),result:5034});0"); go(page, 'entreno')
     page.evaluate("s.activities=Array.from({length:24},(_,i)=>({id:'q'+i,date:Training.addDays(day(),-2*i-1),sport:'run',km:10,sec:3000}));trainView='carreras';render()"); expect(page.locator('main')).to_contain_text('Carreras terminadas'); page.locator('.seg [data-id=plan]').click(); page.locator('[data-act=planSetup]').click(); assert int(page.locator('#plankm').input_value()) >= 30; page.locator('#plandays').select_option('6'); layout(page, 'crear plan'); page.locator('#planform button.primary').click()
     expect(page.locator('.session')).to_have_count(14); expect(page.locator('main')).to_contain_text('opcional'); expect(page.locator('main')).to_contain_text('Sin datos de hoy' if False else 'Hoy'); layout(page, 'plan')
-    page.locator('.session').nth(1).click(); layout(page, 'sesión'); page.locator('#skind').select_option('bike'); page.locator('#smin').fill('75'); page.locator('#sessionform button.primary').click(); wait(page, "Object.values(s.plan.custom)[0].min===75 && storeOK"); expect(page.locator('.session').nth(1)).to_contain_text('75 min'); expect(page.locator('.session').nth(1)).to_contain_text('tu cambio')
+    page.locator('.session').nth(1).click(); layout(page, 'sesión'); page.locator('#skind').select_option('bike'); page.locator('#smin').fill('75'); page.locator('#sessionform button.primary').click(); wait(page, "Object.values(s.plan.custom)[0].min===75 && storeOK"); expect(page.locator('.session').nth(1)).to_contain_text('75 min'); expect(page.locator('.session').nth(1)).to_contain_text('75 min')
     page.locator('.session').nth(1).click(); page.locator('[data-act=sessionReset]').click(); wait(page, "Object.keys(s.plan.custom).length===0")
     for d in page.locator('details.more summary').all():
         d.click()
     expect(page.locator('main')).to_contain_text('3:55'); layout(page, 'plan abierto')
     # Entrada y color por sección
-    go(page, 'hoy'); page.evaluate('dawn()'); expect(page.locator('#dawn em')).to_have_text(page.evaluate('dailyPick(day()).quote.text')); expect(page.locator('#dawn')).to_have_count(0, timeout=12000)
-    page.evaluate("Look.set('dawn',false);dawn()"); assert page.locator('#dawn').count() == 0; page.evaluate("Look.set('dawn',true)")
+    # Al abrir no hay nada que esperar: la frase está en la entrada y Hoy responde enseguida
+    lock(page); expect(page.locator('#gate.photo em')).to_have_text(page.evaluate('dailyPick(day()).quote.text')); assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+    page.locator('#gatepass').fill('no es esta clave'); page.locator('#gateForm button').click(); expect(page.locator('#gateStatus')).to_contain_text('incorrecta'); enter(page, OLD); go(page, 'hoy')
+    assert page.evaluate("(()=>{const e=document.elementFromPoint(innerWidth/2,200);return !!e.closest('.hero')&&$('#gate').hidden})()"); expect(page.locator('.compass')).to_have_count(1)
     for x in ('hoy', 'objetivos', 'entreno', 'crecer', 'diario'):
         go(page, x); layout(page, x)
         assert (page.locator('.banner img').count() == 1) == (x != 'hoy')

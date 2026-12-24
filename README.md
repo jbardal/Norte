@@ -25,7 +25,7 @@ Cada cambio en `main` se publica si todas las pruebas pasan.
 
 ## Foto y cita del día
 
-`daily.js` elige una foto y una cita de una sola frase según la fecha local, y con ellas se abre la app. Las 65 citas de `quotes.js` llevan autor, obra y lugar, y se han localizado en el texto original (Perseus y Proyecto Gutenberg); las que no están en español se han traducido para NORTE. Las fotos son de dominio público o CC0: [photos/CREDITOS.md](photos/CREDITOS.md). La letra Alegreya, de Huerta Tipográfica, se sirve desde `fonts/` con licencia [OFL](fonts/OFL.txt).
+`daily.js` elige una foto y una cita de una sola frase según la fecha local, y las muestra en la entrada, junto a la contraseña, y en Hoy. Las 65 citas de `quotes.js` llevan autor, obra y lugar, y se han localizado en el texto original (Perseus y Proyecto Gutenberg); las que no están en español se han traducido para NORTE. Las fotos son de dominio público o CC0: [photos/CREDITOS.md](photos/CREDITOS.md). La letra Alegreya, de Huerta Tipográfica, se sirve desde `fonts/` con licencia [OFL](fonts/OFL.txt).
 
 ## COROS
 

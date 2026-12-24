@@ -57,3 +57,10 @@
 
 - Al abrir, la foto y la frase del día a pantalla completa; se recogen hasta su sitio en Hoy. Se salta con un toque, respeta «reducir movimiento» y se puede desactivar en Ajustes.
 - Color y foto de cabecera por sección, con contraste mínimo de 4,5 en claro y oscuro. Tarjetas en Objetivos y Semana.
+
+## Rediseño (2.0)
+
+- La foto y la frase del día están en la entrada, detrás de la contraseña. Al abrir no hay espera (sustituye a la animación de 1.9).
+- Hoy: foto a sangre, brújula del día (aro = hecho; punta roja = por dónde va el día), hábitos en fichas y próxima fecha.
+- Una tarjeta principal por sección: objetivo en foco y sesión de hoy con la semana del plan.
+- Barra de navegación flotante, carrusel sin huecos, ajustes agrupados y portadas que tiñen la tarjeta del libro que se lee.
