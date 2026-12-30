@@ -16,11 +16,11 @@ function showGate(){
   <button class="primary">Crear mi espacio</button><p role="status" id="gateStatus" class="error"></p></form>
   <p class="soft">Nadie puede recuperarla por ti: guárdala en tu gestor de contraseñas. Si tienes una copia, podrás importarla después.</p></div>`;
   $('#gateForm').onsubmit=async e=>{
-    e.preventDefault();e.stopPropagation();const button=e.currentTarget.querySelector('button');button.disabled=true;$('#gateStatus').textContent='Abriendo…';
+    e.preventDefault();e.stopPropagation();const form=e.currentTarget,button=form.querySelector('button');if(button.disabled)return;button.disabled=true;button.classList.add('wait');button.setAttribute('aria-busy','true');Feel.calm(form);
     try{
       if(existing)await unlockVault($('#gatepass').value);else await startVault($('#gatepass').value,$('#gateconfirm').value);
       gate.replaceChildren();gate.hidden=true;showApp(true);render();activity();navigator.storage?.persist?.().catch(()=>{});offerRescue();corosAuto();calAuto();
-    }catch(err){$('#gateStatus').textContent=existing?'Contraseña incorrecta o datos dañados. No se ha borrado nada.':(err.message||'No se pudo crear el espacio.');button.disabled=false}
+    }catch(err){button.disabled=false;button.classList.remove('wait');button.removeAttribute('aria-busy');$('#gatepass').name='pass';Feel.fail(form,{message:existing?'Contraseña incorrecta o datos dañados. No se ha borrado nada.':(err.message||'No se pudo crear el espacio.'),field:'pass'});$('#gatepass').select()}
   };
 }
 function activity(){if(!unlocked||locking)return;lastActivity=Date.now();clearTimeout(idleTimer);idleTimer=setTimeout(lockVault,IDLE)}

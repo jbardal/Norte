@@ -80,7 +80,7 @@ def import_setup(page):
 
 
 def journey(browser, width, scheme):
-    context = browser.new_context(viewport=dict(width=width, height=852), color_scheme=scheme, accept_downloads=True)
+    context = browser.new_context(reduced_motion='reduce', viewport=dict(width=width, height=852), color_scheme=scheme, accept_downloads=True)
     page = context.new_page(); errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     enter(page, OLD)
@@ -118,7 +118,7 @@ def journey(browser, width, scheme):
         for name in TABS:
             go(page, name); layout(page, f'{font} grande {name}')
         page.evaluate("goTo('ajustes')")
-    page.locator('#looksize').fill('100'); page.locator('[data-act=theme][data-id=dark]').click(); assert page.evaluate("getComputedStyle(document.body).color") == 'rgb(238, 245, 249)'; page.locator('[data-act=theme][data-id=auto]').click(); go(page, 'hoy')
+    page.locator('#looksize').fill('100'); page.locator('[data-act=theme][data-id=dark]').click(); assert page.evaluate("getComputedStyle(document.body).color") == 'rgb(237, 242, 246)'; page.locator('[data-act=theme][data-id=auto]').click(); go(page, 'hoy')
     # Registro rápido con errores comprensibles
     page.locator('#fab').click(); page.locator('#logtype').select_option('km'); layout(page, 'registrar')
     page.locator('#logvalue').fill('10,5'); page.locator('#logtime').fill('5:00'); page.locator('#sheet button.primary').click(); expect(page.locator('#sheet .error')).to_contain_text('ritmo')
@@ -140,7 +140,7 @@ def journey(browser, width, scheme):
 
 
 def training(browser):
-    context = browser.new_context(viewport=dict(width=390, height=844)); page = context.new_page(); errors = []
+    context = browser.new_context(reduced_motion='reduce', viewport=dict(width=390, height=844)); page = context.new_page(); errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     enter(page, OLD); import_setup(page)
     wait(page, "Object.keys(s.goals).length===1 && s.habitList.length===1 && s.milestones.length===1 && s.races.length===1 && s.targetsByYear[2027].km===2000 && s.journal.length===1")
@@ -153,7 +153,7 @@ def training(browser):
     gpx = page.evaluate("s.activities.find(a=>a.source==='gpx')"); assert abs(gpx['km'] - 6) < .1 and gpx['sec'] == 1800, gpx
     tcx = page.evaluate("s.activities.find(a=>a.source==='tcx')"); assert (tcx['km'], tcx['sec'], tcx['hr']) == (5, 1500, 150), tcx
     layout(page, 'panel'); page.locator('.seg [data-act=train][data-id=carreras]').click()
-    expect(page.locator('main')).to_contain_text('Para lograrlo necesitas ir a 4:00 /km'); expect(page.locator('main')).to_contain_text('Te faltan unos'); layout(page, 'entreno'); assert not page.evaluate('!!window.pwn')
+    expect(page.locator('main')).to_contain_text('4:00 /km'); expect(page.locator('main')).to_contain_text('Te faltan unos'); layout(page, 'entreno'); assert not page.evaluate('!!window.pwn')
     page.locator('.seg [data-act=train][data-id=panel]').click()
     assert page.locator('.carousel .plot').count() >= 5 and page.locator('.plot.calendar .cell').count() > 100
     page.locator('.carousel').evaluate('c=>c.scrollTo({left:c.firstElementChild.offsetWidth*2+30})'); wait(page, "[...document.querySelectorAll('.pages i')].findIndex(x=>x.className==='on')===2"); page.locator('.carousel').evaluate('c=>c.scrollTo({left:0})')
@@ -162,7 +162,7 @@ def training(browser):
     page.locator('.seg [data-act=train][data-id=cuerpo]').click(); expect(page.locator('main')).to_contain_text('Aún no hay datos'); page.locator('.seg [data-act=train][data-id=panel]').click()
     up(('activities.csv', CSV)); expect(page.locator('#sheet')).to_contain_text('16 ya estaban'); page.locator('#sheet button.primary').click(); assert page.evaluate('s.activities.length') == 18
     page.locator('.seg [data-act=train][data-id=panel]').click(); page.locator('main [data-kind=activities]').first.click(); wait(page, 's.activities.length===17'); page.locator('#toast button').click(); wait(page, 's.activities.length===18')
-    page.locator('.seg [data-act=train][data-id=carreras]').click(); page.locator('.head [data-act=race]').click(); page.locator('#rdist').select_option('otra'); page.locator('#rname').fill('QA 15'); page.locator('#rkm').fill('15,5'); page.locator('#rtime').fill('1:10:00'); page.locator('#sheet button.primary').click(); wait(page, "s.races.some(r=>r.km===15.5&&r.sec===4200)")
+    page.locator('.seg [data-act=train][data-id=carreras]').click(); page.locator('main [data-act=race]').first.click(); page.locator('#rdist').select_option('otra'); page.locator('#rname').fill('QA 15'); page.locator('#rkm').fill('15,5'); page.locator('#rtime').fill('1:10:00'); page.locator('#sheet button.primary').click(); wait(page, "s.races.some(r=>r.km===15.5&&r.sec===4200)")
     assert not errors, errors
     context.close()
 
@@ -178,7 +178,7 @@ def barcode(code):
 
 def grow(browser):
     """Plan, libros con portada, ahorro y consejos."""
-    context = browser.new_context(viewport=dict(width=390, height=844)); page = context.new_page(); errors = []; asked = []
+    context = browser.new_context(reduced_motion='reduce', viewport=dict(width=390, height=844)); page = context.new_page(); errors = []; asked = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     png = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')
     head = {'access-control-allow-origin': '*'}
@@ -271,7 +271,7 @@ def grow(browser):
     page.locator('.seg [data-id=carreras]').click(); page.locator('[data-act=raceView]', has_text='QA media').first.click(); layout(page, 'ficha de carrera'); expect(page.locator('#splits tbody tr')).to_have_count(5); expect(page.locator('#splits tbody tr').last).to_contain_text('1:24:23')
     page.locator('#splits [data-v=progresivo]').click(); expect(page.locator('#splits [data-v=progresivo]')).to_have_attribute('aria-pressed', 'true'); expect(page.locator('#splits tbody tr').last).to_contain_text('1:24:23')
     page.locator('#sheet label.check').first.click(); wait(page, "s.races.find(r=>r.id==='r').prep?.viaje===true && storeOK"); expect(page.locator('#sheet')).to_contain_text('1 de 6 listo')
-    page.locator('#sheet [data-act=race]').click(); page.locator('#rdream').fill('1:20:00'); page.locator('#sheet button.primary').click(); expect(page.locator('main')).to_contain_text('Para nota: 1:20:00'); assert page.evaluate("s.races.find(r=>r.id==='r').prep.viaje===true")
+    page.locator('#sheet [data-act=race]').click(); page.locator('#rdream').fill('1:20:00'); page.locator('#sheet button.primary').click(); expect(page.locator('main')).to_contain_text('Para nota1:20:00'); assert page.evaluate("s.races.find(r=>r.id==='r').prep.viaje===true")
     page.locator('.head [data-act=raceFind]').click(); layout(page, 'buscador'); page.locator('#findwhere').select_option('es'); page.locator('#findkm').select_option('42.195'); assert page.evaluate("Racebook.search({km:42.195,where:'es',month:''},day()).every(r=>r.country==='España')")
     rows = page.locator('[data-act=raceFound]'); before = page.evaluate("JSON.stringify(Plan.week(s.plan,planRace(),planRaces(),null,Training.monday(day())))"); target = rows.last.get_attribute('data-id'); rows.last.click(); layout(page, 'carrera encontrada'); assert page.locator('#sheet a.out').get_attribute('rel') == 'noopener noreferrer'
     page.locator('#foundform button.primary').click(); wait(page, f"s.races.some(r=>r.ref==='{target}'&&r.status==='idea') && storeOK"); assert before == page.evaluate("JSON.stringify(Plan.week(s.plan,planRace(),planRaces(),null,Training.monday(day())))")
@@ -288,7 +288,7 @@ def grow(browser):
 
 def coros(browser):
     """Permiso, vuelta, sincronización, caducidad y desconexión con un COROS simulado."""
-    context = browser.new_context(viewport=dict(width=390, height=844), accept_downloads=True); calls = []; state = dict(token='uno', deny=False)
+    context = browser.new_context(reduced_motion='reduce', viewport=dict(width=390, height=844), accept_downloads=True); calls = []; state = dict(token='uno', deny=False)
 
     def reply(route):
         request = route.request; url = request.url; path = url.split('coros.com', 1)[1].split('?')[0]
@@ -364,7 +364,7 @@ def coros(browser):
 
 
 def security(browser):
-    context = browser.new_context(viewport=dict(width=390, height=844), accept_downloads=True)
+    context = browser.new_context(reduced_motion='reduce', viewport=dict(width=390, height=844), accept_downloads=True)
     a = context.new_page(); errors = []; a.on('pageerror', lambda e: errors.append(str(e))); enter(a, OLD); import_setup(a)
     # Borradores: otra pantalla, bloqueo y hoja de objetivo
     journal = a.locator('#journalform textarea'); go(a, 'diario'); journal.fill('QA borrador <b>'); go(a, 'hoy'); go(a, 'diario'); expect(journal).to_have_value('QA borrador <b>')
@@ -398,13 +398,13 @@ def security(browser):
     change(OLD, NEW, 'otra'); expect(status).to_contain_text('no coinciden'); a.locator('#modal button').first.click()
     change(OLD, NEW, NEW); expect(a.locator('#modal')).not_to_be_visible(); b.locator('#gatepass').wait_for()
     lock(a); a.locator('#gatepass').fill(OLD); a.locator('#gateForm button').click(); expect(a.locator('#gateStatus')).to_contain_text('Contraseña incorrecta'); enter(a, NEW); assert a.evaluate("s.tasks.some(t=>t.text==='QA conflicto')")
-    clean = browser.new_context(); c = clean.new_page(); enter(c, NEW); c.locator('#importFile').set_input_files([dict(name='c.json', mimeType='application/json', buffer=backup)])
+    clean = browser.new_context(reduced_motion='reduce'); c = clean.new_page(); enter(c, NEW); c.locator('#importFile').set_input_files([dict(name='c.json', mimeType='application/json', buffer=backup)])
     assert c.locator('#modal-password').get_attribute('type') == 'password'
     c.locator('#modal-password').fill('mal'); c.locator('#modal button.primary').click(); expect(c.locator('#modal [role=status]')).to_contain_text('incorrecta')
     c.locator('#modal-password').fill(OLD); c.locator('#modal button.primary').click(); toast(c, 'Copia importada'); assert c.evaluate("s.tasks.some(t=>t.text==='QA conflicto') && s.goals.carrera.title==='QA correr' && s.races.length===1")
     c.locator('#importFile').set_input_files([dict(name='x.json', mimeType='application/json', buffer=b'{"a":1}')]); toast(c, 'no es compatible')
     # Datos de versiones anteriores
-    old = browser.new_context(); o = old.new_page(); o.goto(URL)
+    old = browser.new_context(reduced_motion='reduce'); o = old.new_page(); o.goto(URL)
     o.evaluate("async ([p,d])=>{const salt=Vault.random(16),key=await Vault.derive(p,salt);localStorage.setItem('norte.secure.v1',JSON.stringify(await Vault.seal(key,salt,{version:1,checks:{[d]:{h1:true}},tasks:[{id:'v7',text:'QA 0.7',date:d}],logs:[{id:'l',type:'km',date:d,value:8}],journal:[],goals:{'uñas':{title:'QA',desc:'',next:'',baseline:'',status:'En curso'}},closed:{d0:true},focus:{},habits:['uno','dos'],deadlines:[['2026-12-06','QA']],targets:{km:77}})))}", [OLD, ago(0)])
     o.reload(); enter(o, OLD); assert o.evaluate("s.tasks[0].id==='v7' && s.targetsByYear[2027].km===77 && s.habitList[1].text==='dos' && s.milestones[0].id==='d0' && total('km',day().slice(0,4))===8")
     expect(o.locator('label.check', has_text='dos').locator('input')).to_be_checked(); go(o, 'objetivos'); expect(o.locator('[data-close=d0]')).to_be_checked(); add_task(o, 'QA migrado'); lock(o); enter(o, OLD); assert o.evaluate("s.habitList.length===2 && s.tasks.length===2")
@@ -413,11 +413,37 @@ def security(browser):
         x.close()
 
 
+def feel(browser):
+    """Estados y movimiento, con las animaciones activas."""
+    context = browser.new_context(viewport=dict(width=390, height=844)); page = context.new_page(); errors = []; page.on('pageerror', lambda e: errors.append(str(e))); enter(page, OLD)
+    page.evaluate("onboarding=true;s.goals.a={title:'QA meta',status:'En curso',category:'Personal'};s.milestones=[{id:'e1',goal:'a',text:'QA etapa',done:false}];render()")
+    # Error: se marca el campo, se enfoca y se limpia al escribir
+    page.evaluate("sheetLog('km')"); page.locator('#logvalue').fill('900000'); page.locator('#logform button.primary').click()
+    expect(page.locator('#logvalue')).to_have_attribute('aria-invalid', 'true'); expect(page.locator('#logvalue')).to_be_focused(); expect(page.locator('#logform .error')).to_contain_text('demasiado grande')
+    page.locator('#logvalue').fill('9'); expect(page.locator('#logvalue')).not_to_have_attribute('aria-invalid', 'true')
+    # El aviso se ve y se puede tocar aunque haya una hoja abierta
+    page.evaluate("toast('QA aviso',false,'good')")
+    assert page.evaluate("(()=>{const r=$('#toast').getBoundingClientRect();return $('#toast').contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))})()"), 'aviso tapado'
+    # Cerrar arrastrando; un gesto corto no cierra
+    page.wait_for_timeout(500); box = page.locator('.grab h2').bounding_box(); x, y = box['x'] + 20, box['y'] + 10
+    page.mouse.move(x, y); page.mouse.down(); page.mouse.move(x, y + 25, steps=3); page.wait_for_timeout(200); page.mouse.up(); page.wait_for_timeout(450); assert page.evaluate("$('#sheet').open&&!$('#sheet').style.transform")
+    page.mouse.move(x, y); page.mouse.down(); page.mouse.move(x, y + 220, steps=6); page.mouse.up(); assert not page.evaluate("$('#sheet').open")
+    page.wait_for_timeout(500); assert page.evaluate("document.querySelectorAll('.ghost').length===0&&$('#toast').parentNode===document.body&&!$('#sheet').childNodes.length")
+    # La copia que se despide no conserva identidad ni sobrevive al bloqueo
+    page.evaluate("sheetGoalView('a')"); page.wait_for_timeout(450); page.evaluate("closeSheet()"); assert page.evaluate("[...document.querySelectorAll('.ghost,.ghost *')].every(x=>!x.id&&!x.dataset.act)")
+    page.evaluate("sheetGoalView('a');lockVault()"); page.locator('#gateForm').wait_for(); page.wait_for_timeout(400); assert not page.evaluate("document.body.innerText.includes('QA meta')||!!document.querySelector('.ghost')"), 'restos tras bloquear'
+    page.locator('#gatepass').fill('no-es-esta'); page.locator('#gateForm button.primary').click(); expect(page.locator('#gatepass')).to_have_attribute('aria-invalid', 'true'); expect(page.locator('#gateForm button.primary')).to_be_enabled()
+    # Escritorio: barra lateral sin tapar la columna
+    page.set_viewport_size(dict(width=1280, height=800)); page.locator('#gatepass').fill(OLD); page.locator('#gateForm button.primary').click(); page.locator('main').wait_for()
+    assert page.evaluate("document.querySelector('nav').getBoundingClientRect().right<=document.querySelector('main').getBoundingClientRect().left+20"); assert errors == [], errors; context.close()
+
+
 with sync_playwright() as p:
     for name in sys.argv[1:] or ('chromium', 'webkit'):
         browser = getattr(p, name).launch(executable_path=os.environ.get('NORTE_CHROME') if name == 'chromium' else None)
         for width, scheme in ((320, 'light'), (390, 'dark'), (430, 'light')):
             print(name, width, scheme, flush=True); journey(browser, width, scheme)
+        print(name, 'feel', flush=True); feel(browser)
         print(name, 'training', flush=True); training(browser)
         print(name, 'crecer', flush=True); grow(browser)
         print(name, 'coros', flush=True); coros(browser)

@@ -70,3 +70,8 @@
 - Cualquier día del plan se mueve con un toque; si el destino está ocupado, se intercambian. Se puede deshacer.
 - `calendar.js` habla con un Apps Script del usuario, protegido por una clave de 192 bits que vive en la caja cifrada. El script solo lista y cambia de día eventos de día completo que parecen entrenos; no crea ni borra.
 - Los movimientos sin conexión quedan pendientes y se envían antes de leer. Los días cambiados a mano se respetan mientras su evento no cambie de fecha.
+
+## Pulido del sistema (2.2)
+- `app.css` consolidado con variables: 6 tamaños de letra, espacio en múltiplos de 4, 4 radios y 2 niveles de profundidad. Contraste mínimo 4,5 en los ocho temas.
+- `feel.js`: movimiento y estados (selector deslizante, aro del día, hoja que se arrastra, errores en el campo, espera en el botón, estados vacíos).
+- El aviso se muestra dentro de la hoja abierta; antes quedaba tapado.

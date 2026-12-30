@@ -70,7 +70,7 @@ async function offerRescue(){
   if(!pendingRescues.length||!unlocked)return;
   const choice=await openModal({title:'Hay cambios sin guardar',text:'NORTE se bloqueó antes de poder guardar unos cambios. Puedes combinarlos con tus datos: no se borra nada, aunque podría reaparecer algo que hubieras eliminado.',submit:'Combinar',cancel:'Ahora no',onSubmit:async()=>'merge'});
   if(choice!=='merge'||!unlocked)return;
-  if(await applyRescues()){render();toast('Cambios recuperados')}
+  if(await applyRescues()){render();toast('Cambios recuperados',false,'good')}
 }
 document.addEventListener('input',e=>captureDraft(e.target));
 // Oculta el contenido en el selector de aplicaciones.

@@ -89,10 +89,10 @@ async function moveSession(from,to){
   const a=planDay(from),b=planDay(to);need(a&&b&&from!==to&&a.kind!=='race'&&b.kind!=='race','Ese día no se puede cambiar.');
   const old=s.plan.custom&&structuredClone(s.plan.custom),r=Cal.swap(s.plan.custom,a,b,from,to),back={};for(const g of a.gid||[])back[g]=from;for(const g of b.gid||[])back[g]=to;
   s.plan.custom=r.custom;const remote=Cal.queueMoves(r.moves);if(!await save())return;
-  closeSheet();render();toast(`Movida al ${nice(to,{weekday:'long',day:'numeric'}).replace(',','')}`,true);
+  closeSheet();render();toast(`Movida al ${nice(to,{weekday:'long',day:'numeric'}).replace(',','')}`,true,'good');
   undo=()=>{s.plan.custom=old||{};if(Cal.queueMoves(back))calUpdate(true)};if(remote)calUpdate(true)}
 async function calUpdate(quiet){
-  try{const n=await Cal.sync();if(!unlocked||locking)return;if(n!==undefined)refreshView();if(!quiet)toast(`Calendario al día: ${plural(n||0,'entreno','entrenos')}`);return true}
+  try{const n=await Cal.sync();if(!unlocked||locking)return;if(n!==undefined)refreshView();if(!quiet)toast(`Calendario al día: ${plural(n||0,'entreno','entrenos')}`,false,'good');return true}
   catch(err){if(unlocked&&!locking){await save();if(!quiet||Object.keys(s.gcal?.pending||{}).length)toast(err.message)}return false}}
 const calAuto=()=>{if(Cal.due())calUpdate(true)};
 function calLine(){const g=s.gcal;if(!g?.url)return `<p class="soft">¿Tienes el plan en Google Calendar? <button class="plain" data-act="calSetup">Conectarlo</button></p>`;const n=Object.keys(g.pending||{}).length;return `<div class="head calline"><span class="soft">${n?`${plural(n,'cambio','cambios')} por llevar a tu calendario`:g.last?`Google Calendar, ${g.last.slice(0,10)===new Date().toISOString().slice(0,10)?new Date(g.last).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}):showDate(Training.localDay(new Date(g.last)))}`:'Google Calendar'}</span><button class="plain" data-act="calSync">Actualizar</button></div>`}

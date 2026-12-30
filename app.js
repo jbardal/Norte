@@ -2,9 +2,14 @@
 // Acciones: qué ocurre al tocar, cambiar o enviar algo.
 const newId=()=>crypto.randomUUID();
 const decimal=t=>{let v=String(t??'').trim().replace(/\s/g,'');if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(v))v=v.replaceAll('.','');return /^\d+([.,]\d+)?$/.test(v)?Number(v.replace(',','.')):NaN};
-let toastTimer,undo=null;
-function toast(text,action){const t=$('#toast');t.textContent=text;if(action){const b=document.createElement('button');b.dataset.act='undo';b.textContent='Deshacer';t.append(b)}else undo=null;t.style.display='flex';clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.style.display='none';undo=null},action?7000:3200)}
-async function commit(message='Guardado'){const ok=await save();render();if(ok)toast(message);return ok}
+let toastTimer,undo=null,popped=null;
+function hideToast(){const t=$('#toast');clearTimeout(toastTimer);t.style.display='none';try{t.hidePopover?.()}catch{}undo=null}
+/** Va en la capa superior y, si hay una hoja abierta, dentro de ella: siempre se ve y «Deshacer» siempre responde. */
+function toast(text,action,kind=''){
+  const t=$('#toast'),host=document.querySelector('dialog[open]')||document.body;if(t.parentNode!==host)host.append(t);else try{t.hidePopover?.()}catch{}
+  t.className=`${kind} ${text.length>44?'long':''}`;t.textContent=text;if(action){const b=document.createElement('button');b.dataset.act='undo';b.textContent='Deshacer';t.append(b)}else undo=null;
+  t.style.display='flex';try{t.showPopover?.()}catch{}clearTimeout(toastTimer);toastTimer=setTimeout(hideToast,action?7000:3200)}
+async function commit(message='Guardado'){const ok=await save();render();if(ok)toast(message,false,'good');return ok}
 function goTo(t){tab=t;render();window.scrollTo(0,0)}
 function download(content,type,name){const u=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),10000)}
 
@@ -31,7 +36,7 @@ const ACTIONS={
   async stepRemove(b){const g=s.goals[b.dataset.id];g.steps=g.steps.filter(x=>x.id!==b.dataset.step);await save();render();sheetGoalView(b.dataset.id)},
   raceView:b=>sheetRaceView(b.dataset.id),raceFound:b=>sheetFound(b.dataset.id),raceFind(){raceFind=!raceFind;findMore=15;render();window.scrollTo(0,0)},raceMore(){findMore+=15;render()},
   raceCal(b){const r=s.races.find(x=>x.id===b.dataset.id);download(raceCalendar(r),'text/calendar','carrera.ics')},
-  split(b){if(b.dataset.k==='goal')splitGoal=b.dataset.v;else splitMode=b.dataset.v;$('#splits').innerHTML=splitTable(s.races.find(r=>r.id===b.dataset.id));$(`#splits [data-v="${b.dataset.v}"]`).focus()},
+  split(b){if(b.dataset.k==='goal')splitGoal=b.dataset.v;else splitMode=b.dataset.v;$('#splits').innerHTML=splitTable(s.races.find(r=>r.id===b.dataset.id));Feel.thumbs($('#splits'));$(`#splits [data-v="${b.dataset.v}"]`).focus()},
   diary(b){diaryView=b.dataset.id;render()},train(b){trainView=b.dataset.id;render()},remove:b=>removeItem(b.dataset.kind,b.dataset.id),
   async undo(){const f=undo;undo=null;if(!f)return;f();if($('#sheet').open&&$('.habitform'))sheetHabits();await commit('Recuperado')},
   corosInfo:sheetCoros,corosSync:()=>corosUpdate(),corosReport:sheetCorosReport,
@@ -49,7 +54,7 @@ document.addEventListener('click',async e=>{
 });
 // Deslizadores: el texto cambia al mover y se guarda al soltar
 document.addEventListener('input',e=>{
-  const x=e.target;if(x.type!=='range')return;const n=Number(x.value),out=x.closest('.slider').querySelector('output');x.style.setProperty('--v',(n-x.min)/(x.max-x.min)*100+'%');
+  const x=e.target;if(x.type!=='range')return;const n=Number(x.value),out=x.closest('.slider').querySelector('output');x.closest('.slider').classList.remove('unset');x.style.setProperty('--v',(n-x.min)/(x.max-x.min)*100+'%');
   if(x.dataset.mood)out.textContent=WORDS[x.dataset.mood][n-1];else if(x.id==='simmonth'){simMonthly=n;out.textContent=euro(n);$('#simtext').textContent=simText(moneyFacts(day()),n)}else out.textContent=n+' %';
 });
 // Puntos del carrusel
@@ -64,7 +69,7 @@ document.addEventListener('change',async e=>{
   if(x.dataset.mood){(s.mood[day()]??={})[x.dataset.mood]=Number(x.value);await save();return}
   if(x.dataset.book){const b=s.books.find(b=>b.id===x.dataset.book);if(b){b.progress=Number(x.value);await save()}return}
   if(x.id==='looksize'){Look.set('size',Number(x.value));return}
-  if(x.dataset.check){const d=x.dataset.date||day();(s.checks[d]??={})[x.dataset.check]=x.checked;await save();render();return}
+  if(x.dataset.check){popped=x.dataset.check;const d=x.dataset.date||day();(s.checks[d]??={})[x.dataset.check]=x.checked;await save();render();return}
   if(x.dataset.step){s.goals[x.dataset.id].steps.find(i=>i.id===x.dataset.step).done=x.checked;await save();render();sheetGoalView(x.dataset.id);return}
   if(x.id==='factor'){factor=x.value;render();$('#factor').focus();return}
   if(x.dataset.prep){const r=s.races.find(r=>r.id===x.dataset.id);(r.prep??={})[x.dataset.prep]=x.checked;await save();const l=PREP.filter(p=>!p[2]||r.km>=p[2]),n=l.filter(p=>r.prep[p[0]]).length;x.closest('section').querySelector('.soft').textContent=`${n} de ${l.length} listo${n===1?'':'s'}`;return}
@@ -81,41 +86,41 @@ document.addEventListener('change',async e=>{
 });
 
 // Cada formulario devuelve un mensaje al guardar o lanza un error que se muestra junto al botón.
-const need=(ok,message)=>{if(!ok)throw Error(message)};
+const need=(ok,message,field)=>{if(!ok)throw Object.assign(Error(message),{field})};
 const FORMS={
   welcomeform(v,f){const keys=new FormData(f).getAll('goal');need(keys.length,'Elige al menos uno.');for(const k of keys){const t=templateOf(k);s.goals[k]={title:t[2],desc:'',next:'',baseline:'',status:'En curso',category:t[1],metric:t[4]||''}}tab='objetivos';return 'Toca cada objetivo para concretarlo'},
-  focusform(v){need(v.focus.trim(),'Escribe tu prioridad.');s.focus[day()]=v.focus.trim();return 'Prioridad fijada'},
-  addtask(v){need(v.text.trim(),'Escribe la tarea.');s.tasks.push({id:newId(),text:v.text.trim(),date:day()});return 'Tarea añadida'},
+  focusform(v){need(v.focus.trim(),'Escribe tu prioridad.','focus');s.focus[day()]=v.focus.trim();return 'Prioridad fijada'},
+  addtask(v){need(v.text.trim(),'Escribe la tarea.','text');s.tasks.push({id:newId(),text:v.text.trim(),date:day()});return 'Tarea añadida'},
   logform(v){
-    const n=decimal(v.value);need(validDate(v.date)&&v.date<=day(),'Elige una fecha de hoy o anterior.');need(validMetric(v.type,n)&&n>0,'Escribe una cantidad válida, por ejemplo 7,5.');
+    const n=decimal(v.value);need(validDate(v.date)&&v.date<=day(),'Elige una fecha de hoy o anterior.','date');need(validMetric(v.type,n)&&n>0,'Escribe una cantidad válida, por ejemplo 7,5.','value');
     metricShown=v.type;yearShown=v.date.slice(0,4);
     if(v.type==='km'){
-      need(n<=2000,'Revisa la distancia.');const sec=Training.parseTime(v.time);need(!Number.isNaN(sec),'Escribe el tiempo como 45:30 o 1:32:10.');need(!sec||sec/n>=120,'Ese ritmo no parece posible. Revisa distancia y tiempo.');
+      need(n<=2000,'Esa distancia es demasiado grande. Escríbela en kilómetros.','value');const sec=Training.parseTime(v.time);need(!Number.isNaN(sec),'Escribe el tiempo como 45:30 o 1:32:10.','time');need(!sec||sec/n>=120,'Ese ritmo no parece posible. Revisa distancia y tiempo.','time');
       const a={id:'manual:'+newId(),date:v.date,sport:'run',km:n,sec:sec||0,source:'manual'};if(v.effort)a.effort=Number(v.effort);s.activities.push(a);
     }else{
       if(M[v.type][2])s.logs=s.logs.filter(l=>l.type!==v.type||l.date!==v.date);
       s.logs.push({id:newId(),type:v.type,date:v.date,value:n});
     }
     closeSheet();return 'Registrado'},
-  goalform(v,f){need(v.title.trim(),'Ponle un nombre.');const old=s.goals[f.dataset.id]||{};s.goals[f.dataset.id]={...old,title:v.title.trim(),desc:v.desc,next:v.next,baseline:v.baseline,status:v.status,category:v.category};return 'Objetivo guardado'},
-  newgoal(v){need(v.title.trim(),'Ponle un nombre.');s.goals['g-'+newId()]={title:v.title.trim(),desc:v.desc,next:v.next,baseline:v.baseline,status:v.status,category:v.category};return 'Objetivo creado'},
+  goalform(v,f){need(v.title.trim(),'Ponle un nombre.',v.name===undefined?'title':'name');const old=s.goals[f.dataset.id]||{};s.goals[f.dataset.id]={...old,title:v.title.trim(),desc:v.desc,next:v.next,baseline:v.baseline,status:v.status,category:v.category};return 'Objetivo guardado'},
+  newgoal(v){need(v.title.trim(),'Ponle un nombre.',v.name===undefined?'title':'name');s.goals['g-'+newId()]={title:v.title.trim(),desc:v.desc,next:v.next,baseline:v.baseline,status:v.status,category:v.category};return 'Objetivo creado'},
   newhabit(v){need(v.text.trim(),'Escribe el hábito.');s.habitList.push({id:'h-'+newId(),text:v.text.trim()});return 'Hábito añadido'},
   habitform(v,f){s.habitList.find(h=>h.id===f.dataset.id).text=v.text.trim();return 'Hábito guardado'},
   targetform(v){const t={};for(const k of YEARLY){if(!v[k]?.trim())continue;const n=decimal(v[k]);need(n>0&&n<=1e9,`Revisa la cifra de ${M[k][0].toLowerCase()}. Escríbela así: 21000 o 12,5.`);t[k]=n}s.targetsByYear[targetYear]={...Object.fromEntries(Object.entries(s.targetsByYear[targetYear]||{}).filter(([k])=>RETIRED.has(k))),...t};if(targetYear==='2027')s.targets=t;return 'Metas guardadas'},
   milestoneform(v){need(v.title.trim()&&validDate(v.date),'Indica qué y cuándo.');s.milestones.push({id:'d-'+newId(),title:v.title.trim(),date:v.date});return 'Fecha guardada'},
-  raceform(v,f){const km=v.dist==='otra'?decimal(v.km):Number(v.dist),sec=Training.parseTime(v.time);need(v.name.trim(),'Ponle un nombre.');need(km>=.1&&km<=1000,'Revisa los kilómetros.');need(!Number.isNaN(sec),'Escribe el tiempo como 45:30 o 1:32:10.');need(!sec||sec/km>=120,'Ese ritmo no parece posible.');
-    const extra={};for(const [k,t] of [['dream',v.dream],['result',v.result]]){const n=Training.parseTime(t);need(!Number.isNaN(n)&&(!n||n/km>=120),'Revisa los tiempos. Escríbelos como 45:30 o 1:32:10.');if(n)extra[k]=n}need(!extra.result||v.date&&v.date<=day(),'Para apuntar un resultado, indica la fecha de la carrera.');
+  raceform(v,f){const km=v.dist==='otra'?decimal(v.km):Number(v.dist),sec=Training.parseTime(v.time);need(v.name.trim(),'Ponle un nombre.',v.name===undefined?'title':'name');need(km>=.1&&km<=1000,'Revisa los kilómetros.','km');need(!Number.isNaN(sec),'Escribe el tiempo como 45:30 o 1:32:10.','time');need(!sec||sec/km>=120,'Ese ritmo no parece posible.','time');
+    const extra={};for(const [k,t] of [['dream',v.dream],['result',v.result]]){const n=Training.parseTime(t);need(!Number.isNaN(n)&&(!n||n/km>=120),'Revisa los tiempos. Escríbelos como 45:30 o 1:32:10.');if(n)extra[k]=n}need(!extra.result||v.date&&v.date<=day(),'Para apuntar un resultado, indica la fecha de la carrera.','date');
     const r={id:f.dataset.id||newId(),name:v.name.trim(),km,date:v.date,...extra};if(sec)r.sec=sec;const was=s.races.find(x=>x.id===r.id);for(const k of ['ref','prep'])if(was?.[k])r[k]=was[k];if(v.status)r.status=v.status;s.races=[...s.races.filter(x=>x.id!==r.id),r];return 'Carrera guardada'},
-  stepform(v,f){need(v.text.trim(),'Escribe la etapa.');const k=f.dataset.id,g=s.goals[k],x={id:newId(),text:v.text.trim()};if(v.date)x.date=v.date;g.steps=[...(g.steps||[]),x].sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));return 'Etapa añadida'},
+  stepform(v,f){need(v.text.trim(),'Escribe la etapa.','text');const k=f.dataset.id,g=s.goals[k],x={id:newId(),text:v.text.trim()};if(v.date)x.date=v.date;g.steps=[...(g.steps||[]),x].sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));return 'Etapa añadida'},
   foundform(v,f){const b=Racebook.BOOK.find(x=>x.id===f.dataset.id),km=Number(v.km);need(b.km.includes(km),'Elige una distancia.');s.races.push({id:newId(),name:b.name,km,date:b.date,status:v.status,ref:b.id});return 'Carrera guardada'},
-  bookform(v,f){need(v.title.trim(),'Escribe el título.');if(v.status!=='leido'){v.end='';v.year=''}need(!v.start||!v.end||v.start<=v.end,'La fecha de fin es anterior a la de inicio.');const id=f.dataset.id||'b-'+newId(),b={id,title:v.title.trim(),author:v.author.trim(),status:v.status,start:v.start,end:v.end||'',note:v.note.trim()};const was=s.books.find(x=>x.id===id);if(was?.progress&&v.status==='leyendo')b.progress=was.progress;if(v.rating)b.rating=Number(v.rating);if(coverDraft)b.cover=coverDraft;if(v.isbn)b.isbn=v.isbn;if(v.year)b.year=Number(v.year);if(bookAgain){bookAgain=false;const keep={status:v.status,...(v.year?{year:Number(v.year)}:{})};(function next(){$('#sheet').open?setTimeout(next,40):sheetScan(keep)})()}s.books=[...s.books.filter(x=>x.id!==id),b];coverDraft=null;return 'Libro guardado'},
-  moneyform(v){const n=decimal(v.value);need(n>0&&n<=1e9,'Escribe una cantidad, por ejemplo 350 o 1.750,50.');need(validDate(v.date)&&v.date<=day(),'Elige una fecha de hoy o anterior.');const l={id:newId(),type:'saving',date:v.date,value:v.kind==='out'?-n:n};if(v.note.trim())l.note=v.note.trim();s.logs.push(l);return v.kind==='out'?'Retirada apuntada':'Ahorro apuntado'},
+  bookform(v,f){need(v.title.trim(),'Escribe el título.','title');if(v.status!=='leido'){v.end='';v.year=''}need(!v.start||!v.end||v.start<=v.end,'La fecha de fin es anterior a la de inicio.');const id=f.dataset.id||'b-'+newId(),b={id,title:v.title.trim(),author:v.author.trim(),status:v.status,start:v.start,end:v.end||'',note:v.note.trim()};const was=s.books.find(x=>x.id===id);if(was?.progress&&v.status==='leyendo')b.progress=was.progress;if(v.rating)b.rating=Number(v.rating);if(coverDraft)b.cover=coverDraft;if(v.isbn)b.isbn=v.isbn;if(v.year)b.year=Number(v.year);if(bookAgain){bookAgain=false;const keep={status:v.status,...(v.year?{year:Number(v.year)}:{})};(function next(){$('#sheet').open?setTimeout(next,40):sheetScan(keep)})()}s.books=[...s.books.filter(x=>x.id!==id),b];coverDraft=null;return 'Libro guardado'},
+  moneyform(v){const n=decimal(v.value);need(n>0&&n<=1e9,'Escribe una cantidad, por ejemplo 350 o 1.750,50.','value');need(validDate(v.date)&&v.date<=day(),'Elige una fecha de hoy o anterior.');const l={id:newId(),type:'saving',date:v.date,value:v.kind==='out'?-n:n};if(v.note.trim())l.note=v.note.trim();s.logs.push(l);return v.kind==='out'?'Retirada apuntada':'Ahorro apuntado'},
   moneystart(v){if(!v.start.trim()){delete s.savingStart;return 'Saldo inicial quitado'}const n=decimal(v.start);need(Number.isFinite(n)&&n<=1e9,'Escribe una cantidad, por ejemplo 12.000.');s.savingStart=n;return 'Saldo inicial guardado'},
-  planform(v){const km=decimal(v.km);need(km>=5&&km<=250,'Indica entre 5 y 250 km por semana.');const m=Training.monday(day()),cfg={days:Number(v.days),km,start:m};if(v.race)cfg.race=v.race;if(Plan.phase(cfg,null,s.races,m)==='recuperacion')cfg.start=Training.addDays(m,7);if(s.plan?.km===km)cfg.start=s.plan.start;if(s.plan?.custom)cfg.custom=s.plan.custom;s.plan=cfg;return 'Plan listo'},
+  planform(v){const km=decimal(v.km);need(km>=5&&km<=250,'Indica entre 5 y 250 km por semana.','km');const m=Training.monday(day()),cfg={days:Number(v.days),km,start:m};if(v.race)cfg.race=v.race;if(Plan.phase(cfg,null,s.races,m)==='recuperacion')cfg.start=Training.addDays(m,7);if(s.plan?.km===km)cfg.start=s.plan.start;if(s.plan?.custom)cfg.custom=s.plan.custom;s.plan=cfg;return 'Plan listo'},
   async moveform(v,f){await moveSession(f.dataset.id,v.date);return null},
-  async calform(v){const url=v.url.trim();need(Cal.URL_OK.test(url),'Pega la dirección completa: empieza por https://script.google.com/macros/s/ y acaba en /exec.');const t=day();await Cal.call({url,key:s.gcal.key},{accion:'listar',desde:t,hasta:Training.addDays(t,1)});s.gcal={key:s.gcal.key,url};if(!await save())throw Error('No se ha podido guardar.');closeSheet();render();calUpdate();return null},
+  async calform(v){const url=v.url.trim();need(Cal.URL_OK.test(url),'Pega la dirección completa: empieza por https://script.google.com/macros/s/ y acaba en /exec.','url');const t=day();await Cal.call({url,key:s.gcal.key},{accion:'listar',desde:t,hasta:Training.addDays(t,1)});s.gcal={key:s.gcal.key,url};if(!await save())throw Error('No se ha podido guardar.');closeSheet();render();calUpdate();return null},
   sessionform(v,f){const km=v.km.trim()?decimal(v.km):0,min=v.min.trim()?decimal(v.min):0,run=['easy','hard','long'].includes(v.kind);need(km>=0&&km<=200&&min>=0&&min<=1440,'Revisa los kilómetros y los minutos.');const c={kind:v.kind,title:KINDS.find(k=>k[0]===v.kind)[1],text:v.text.trim(),km:run?km:0};if(min&&v.kind!=='rest')c.min=min;const was=s.plan.custom?.[f.dataset.id];if(was?.gid){c.gid=was.gid;c.own=true}(s.plan.custom??={})[f.dataset.id]=c;return 'Día cambiado'},
-  async isbnform(v){const c=Barcode.clean(v.isbn);need(c,'Ese ISBN no es correcto. Son 13 cifras y empieza por 978 o 979.');await foundIsbn(c);return null},
+  async isbnform(v){const c=Barcode.clean(v.isbn);need(c,'Ese ISBN no es correcto. Son 13 cifras y empieza por 978 o 979.','isbn');await foundIsbn(c);return null},
   journalform(v){need(v.text.trim(),'Escribe algo antes de guardar.');s.journal.push({id:newId(),date:day(),type:'Reflexión',text:v.text.trim(),next:v.next.trim()});return 'Entrada guardada'},
   reviewform(v){need(v.text.trim(),'Escribe algo antes de guardar.');s.journal.push({id:newId(),date:day(),type:'Balance semanal',text:v.text.trim(),next:v.next.trim()});return 'Revisión guardada en tu diario'},
   decisionform(v){need(v.title.trim()&&v.reason.trim()&&validDate(v.review)&&v.review>=day(),'Completa la decisión y elige una fecha futura.');s.decisions.push({id:newId(),title:v.title.trim(),reason:v.reason.trim(),review:v.review,outcome:''});return 'Decisión guardada'},
@@ -132,14 +137,15 @@ const FORMS={
 const KEEP_SHEET=new Set(['newhabit','habitform']);
 document.addEventListener('submit',async e=>{
   e.preventDefault();const f=e.target,name=FORMS[f.id]?f.id:Object.keys(FORMS).find(k=>f.classList.contains(k));if(!name)return;
-  const status=f.querySelector('.error');if(status)status.textContent='';
-  let message;try{message=await FORMS[name](Object.fromEntries(new FormData(f)),f)}catch(err){if(status)status.textContent=err.message;else toast(err.message);return}
+  Feel.calm(f);
+  let message;try{message=await Feel.wait(e.submitter,()=>FORMS[name](Object.fromEntries(new FormData(f)),f))}catch(err){Feel.fail(f,err);return}
   if(message===null)return;
   clearDraft(f);if(f.closest('#sheet')){if(KEEP_SHEET.has(name))sheetHabits();else closeSheet()}
   await commit(message);
 });
+Feel.bind($('#sheet'));
 $('#sheet').addEventListener('cancel',e=>{e.preventDefault();closeSheet()});
-$('#sheet').addEventListener('click',e=>{if(e.target===e.currentTarget)closeSheet()});
+$('#sheet').addEventListener('click',e=>{const r=e.currentTarget.getBoundingClientRect();if(e.target===e.currentTarget&&(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right))closeSheet()});
 
 // COROS: al abrir se actualiza en silencio; con el botón, se cuenta el resultado.
 async function corosUpdate(work=()=>Coros.sync()){
