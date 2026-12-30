@@ -226,8 +226,8 @@ def grow(browser):
     page.evaluate("s.races.push({id:'p',name:'QA pasada',km:21.0975,date:Training.addDays(day(),-10),result:5034});0"); go(page, 'entreno')
     page.evaluate("s.activities=Array.from({length:24},(_,i)=>({id:'q'+i,date:Training.addDays(day(),-2*i-1),sport:'run',km:10,sec:3000}));trainView='carreras';render()"); expect(page.locator('main')).to_contain_text('Carreras terminadas'); page.locator('.seg [data-id=plan]').click(); page.locator('[data-act=planSetup]').click(); assert int(page.locator('#plankm').input_value()) >= 30; page.locator('#plandays').select_option('6'); layout(page, 'crear plan'); page.locator('#planform button.primary').click()
     expect(page.locator('.session')).to_have_count(14); expect(page.locator('main')).to_contain_text('opcional'); expect(page.locator('main')).to_contain_text('Sin datos de hoy' if False else 'Hoy'); layout(page, 'plan')
-    page.locator('.session').nth(1).click(); layout(page, 'sesión'); page.locator('#skind').select_option('bike'); page.locator('#smin').fill('75'); page.locator('#sessionform button.primary').click(); wait(page, "Object.values(s.plan.custom)[0].min===75 && storeOK"); expect(page.locator('.session').nth(1)).to_contain_text('75 min'); expect(page.locator('.session').nth(1)).to_contain_text('75 min')
-    page.locator('.session').nth(1).click(); page.locator('[data-act=sessionReset]').click(); wait(page, "Object.keys(s.plan.custom).length===0")
+    page.locator('.session').nth(1).click(); page.get_by_text('Cambiar la sesión').click(); layout(page, 'sesión'); page.locator('#skind').select_option('bike'); page.locator('#smin').fill('75'); page.locator('#sessionform button.primary').click(); wait(page, "Object.values(s.plan.custom)[0].min===75 && storeOK"); expect(page.locator('.session').nth(1)).to_contain_text('75 min'); expect(page.locator('.session').nth(1)).to_contain_text('75 min')
+    page.locator('.session').nth(1).click(); page.get_by_text('Cambiar la sesión').click(); page.locator('[data-act=sessionReset]').click(); wait(page, "Object.keys(s.plan.custom).length===0")
     for d in page.locator('details.more summary').all():
         d.click()
     expect(page.locator('main')).to_contain_text('3:55'); layout(page, 'plan abierto')
@@ -239,6 +239,28 @@ def grow(browser):
     for x in ('hoy', 'objetivos', 'entreno', 'crecer', 'diario'):
         go(page, x); layout(page, x)
         assert (page.locator('.banner img').count() == 1) == (x != 'hoy')
+    # Mover sesiones y Google Calendar (respuestas simuladas)
+    go(page, 'entreno'); page.locator('.seg [data-id=plan]').click(); page.evaluate("window.keepRaces=s.races;window.keepPlan=s.plan;s.races=[];s.plan={days:6,km:40,start:Training.monday(day()),custom:{[Training.addDays(day(),1)]:{kind:'long',title:'QA tirada',text:'',km:14},[Training.addDays(day(),2)]:{kind:'gym',title:'QA fuerza',text:'',km:0}}};render();sheetSession(Training.addDays(day(),1))"); layout(page, 'mover')
+    page.locator('.moves [data-to]').nth(1).click(); wait(page, "s.plan.custom[Training.addDays(day(),2)].title==='QA tirada' && s.plan.custom[Training.addDays(day(),1)].title==='QA fuerza' && storeOK"); page.locator('#toast button').click(); wait(page, "s.plan.custom[Training.addDays(day(),1)].title==='QA tirada' && storeOK")
+    cal = dict(events=[dict(id='g1@google.com', date=page.evaluate("Training.addDays(day(),1)"), title='🏃 Plan S1 · Tirada larga 12 km', text='Suave'), dict(id='g2@google.com', date=page.evaluate("Training.addDays(day(),3)"), title='💪 Plan S1 · QA <img src=x onerror=pwn=1>', text='')], calls=[], fail=False)
+    def google(route):
+        body = json.loads(route.request.post_data); cal['calls'].append(body); assert 'authorization' not in route.request.headers
+        if cal['fail']: return route.abort()
+        if body['clave'] != page_key[0]: out = dict(ok=False, error='clave')
+        elif body['accion'] == 'mover':
+            for e in cal['events']: e['date'] = body['cambios'].get(e['id'], e['date'])
+            out = dict(ok=True)
+        else: out = dict(ok=True, eventos=cal['events'])
+        route.fulfill(status=200, headers={'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json'}, body=json.dumps(out))
+    page_key = ['otra']; page.context.route(re.compile(r'https://script\.google\.com/'), google)
+    page.locator('[data-act=calSetup]').click(); layout(page, 'conectar calendario'); assert page.evaluate("$('#prompt').value.includes(s.gcal.key)"); page.locator('#calurl').fill('https://example.com/exec'); page.locator('#calform button.primary').click(); expect(page.locator('#calform .error')).to_contain_text('dirección completa')
+    page.locator('#calurl').fill('https://script.google.com/macros/s/' + 'A' * 40 + '/exec'); page.locator('#calform button.primary').click(); expect(page.locator('#calform .error')).to_contain_text('clave')
+    page_key[0] = page.evaluate('s.gcal.key'); page.locator('#calform button.primary').click(); wait(page, "s.gcal.last && s.plan.custom[Training.addDays(day(),1)].km===12 && s.plan.custom[Training.addDays(day(),2)].title==='Libre' && storeOK"); layout(page, 'plan con calendario'); assert not page.evaluate('!!window.pwn')
+    page.evaluate("sheetSession(Training.addDays(day(),1))"); expect(page.locator('#sheet')).to_contain_text('Google Calendar'); page.locator('.moves [data-to]').nth(1).click(); wait(page, "!Object.keys(s.gcal.pending||{}).length && !Cal.busy && s.plan.custom[Training.addDays(day(),2)].km===12"); assert cal['events'][0]['date'] == page.evaluate("Training.addDays(day(),2)")
+    cal['fail'] = True; page.evaluate("moveSession(Training.addDays(day(),2),Training.addDays(day(),4))"); wait(page, "!Cal.busy && s.gcal.pending['g1@google.com']===Training.addDays(day(),4) && s.plan.custom[Training.addDays(day(),4)].km===12 && storeOK"); expect(page.locator('.calline')).to_contain_text('1 cambio')
+    cal['fail'] = False; page.locator('[data-act=calSync]').click(); wait(page, "!Object.keys(s.gcal.pending).length && !Cal.busy"); assert cal['events'][0]['date'] == page.evaluate("Training.addDays(day(),4)")
+    cal['events'][0]['date'] = page.evaluate("Training.addDays(day(),5)"); page.locator('[data-act=calSync]').click(); wait(page, "!Cal.busy && s.plan.custom[Training.addDays(day(),5)].km===12 && s.plan.custom[Training.addDays(day(),4)]?.km!==12"); assert page.evaluate("(async()=>{const x=await Vault.open(%r,JSON.parse(await exportVault()));return x.state.gcal===undefined})()" % OLD)
+    page.evaluate("delete s.gcal;s.races=keepRaces;s.plan=keepPlan;save()")
     # Etapas y semana
     go(page, 'objetivos'); page.evaluate("s.targetsByYear[String(new Date().getFullYear()+1)]={km:2000};s.goals.carrera.steps=undefined;delete s.goals.carrera.steps;render()"); page.locator('[data-act=goalView]').first.click(); page.locator('[data-act=stepIdeas]').click(); wait(page, "s.goals.carrera.steps.length>=4 && s.goals.carrera.steps.some(x=>x.auto?.value===1000) && storeOK"); layout(page, 'etapas propuestas')
     page.locator('#steptext').fill('QA <b>etapa'); page.locator('#stepform button.primary').click(); wait(page, "s.goals.carrera.steps.some(x=>x.text==='QA <b>etapa')"); page.locator('[data-act=goalView]').first.click(); page.locator('#sheet label.check', has_text='QA <b>etapa').click(); wait(page, "s.goals.carrera.steps.find(x=>x.text==='QA <b>etapa').done===true && storeOK"); expect(page.locator('#sheet .steps i.on')).to_have_count(1)

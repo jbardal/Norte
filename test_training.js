@@ -170,3 +170,26 @@ test('descanso y rendimiento: encuentra una relación real y no se inventa la qu
   const a=R.relations(make(.02),t).find(r=>r.id==='sleep');assert.equal(a.level,'clara');assert.ok(a.high>a.low&&a.n===60);
   for(let i=0;i<60;i++)if(R.relations(make(0),t).some(r=>r.level==='clara'))falsas++;assert.ok(falsas<=5,String(falsas));
   const few=make(.02);few.runs=few.runs.slice(0,10);assert.equal(R.relations(few,t)[0].level,'pocos');assert.deepEqual(R.relations({runs:[]},t),[])});
+
+test('calendario: entiende los títulos y vuelca los días sin pisar tus cambios',()=>{
+  const C=require('./calendar.js'),p=t=>{const x=C.parse({title:t,text:''});return [x.kind,x.title,x.km,x.min]};
+  assert.deepEqual(p('🏃 Plan S2 · Umbral 9 km + piernas A'),['hard','Umbral + piernas A',9,undefined]);assert.deepEqual(p('💪 Plan S1 · Pecho/espalda A'),['gym','Pecho/espalda A',0,undefined]);
+  assert.deepEqual(p('🏃 Rodaje suave · 10 km'),['easy','Rodaje suave',10,undefined]);assert.deepEqual(p('🏃 Rodaje largo · 10–12 km'),['long','Rodaje largo',11,undefined]);assert.deepEqual(p('🧘 Plan S4 · Descanso activo'),['rest','Descanso activo',0,undefined]);
+  assert.deepEqual(p('🚲 Plan S5 · Bici suave 25–35 min'),['bike','Bici suave 25–35 min',0,30]);assert.deepEqual(p('🏃 Plan S4 · 7 km con 2×6 min umbral'),['hard','7 km con 2×6 min umbral',7,undefined]);assert.deepEqual(p('💪 Plan S5 · 6 km fáciles + superior'),['easy','6 km fáciles + superior',6,undefined]);
+  const E=[{id:'a',date:'2027-01-02',title:'🏃 Tirada larga · 14 km',text:'<b>Suave</b>'},{id:'b',date:'2027-01-05',title:'🏃 Umbral 8 km',text:''}],cfg={from:'2026-12-25',today:'2027-01-01'};
+  const old={'2026-12-20':{kind:'easy',title:'Vieja',km:5},'2027-01-01':{kind:'long',title:'Copia antigua',km:14},'2027-01-04':{kind:'rest',title:'Mío',km:0},'2027-02-10':{kind:'rest',title:'Por decidir',km:0}};
+  let m=C.merge(old,E,{...cfg,first:true});assert.equal(m['2026-12-20'].title,'Vieja');assert.equal(m['2027-01-01'].title,'Libre');assert.equal(m['2027-01-02'].text,'Suave');assert.deepEqual(m['2027-01-02'].gid,['a']);assert.equal(m['2027-01-04'].title,'Mío');assert.equal(m['2027-02-10'].title,'Por decidir');
+  m['2027-01-05']={kind:'bike',title:'Bici',km:0,gid:['b'],own:true};assert.equal(C.merge(m,E,cfg)['2027-01-05'].kind,'bike');const e2=[E[0],{...E[1],date:'2027-01-06'}];const n=C.merge(m,e2,cfg);assert.equal(n['2027-01-05'].title,'Libre');assert.equal(n['2027-01-06'].kind,'hard')});
+test('mover una sesión intercambia los días y se puede deshacer',()=>{
+  const C=require('./calendar.js'),a={kind:'long',title:'Tirada',text:'',km:14,gid:['a'],date:'2026-12-31'},b={kind:'rest',title:'Libre',km:0,date:'2027-01-01'},c={kind:'gym',title:'Fuerza',km:0,gid:['g'],date:'2027-01-01'};
+  let r=C.swap({},a,b,'2026-12-31','2027-01-01');assert.deepEqual(r.moves,{a:'2027-01-01'});assert.equal(r.custom['2027-01-01'].km,14);assert.equal(r.custom['2026-12-31'].kind,'rest');assert.equal(r.custom['2027-01-01'].date,undefined);
+  r=C.swap({},a,c,'2026-12-31','2027-01-01');assert.deepEqual(r.moves,{a:'2027-01-01',g:'2026-12-31'});assert.equal(r.custom['2026-12-31'].title,'Fuerza')});
+test('script de Google: solo toca entrenos y exige la clave',()=>{
+  const C=require('./calendar.js'),vm=require('node:vm'),ev=(id,title,date,all=true,rec=false)=>({id,title,date,getId:()=>id,getTitle:()=>title,getDescription:()=>'x',isAllDayEvent:()=>all,isRecurringEvent:()=>rec,getAllDayStartDate:()=>date,setAllDayDate(d){this.moved=d}});
+  const l=[ev('a','🏃 Rodaje · 8 km','2027-01-02'),ev('m','🍽️ Menú semanal','2027-01-02'),ev('t','🏃 Media maratón','2027-01-03',false),ev('p','Cita privada','2027-01-04'),ev('r','🏃 Rodaje fijo','2027-01-04',true,true)],k='ab'.repeat(24);
+  const box={CalendarApp:{getDefaultCalendar:()=>({getEvents:()=>l,getEventById:id=>l.find(e=>e.id===id)||null})},Session:{getScriptTimeZone:()=>'Europe/Madrid'},Utilities:{formatDate:d=>d},ContentService:{MimeType:{JSON:1},createTextOutput:x=>({setMimeType:()=>x})}};
+  vm.runInNewContext(C.script(k),box);const post=b=>JSON.parse(vm.runInNewContext('doPost(e)',Object.assign(box,{e:{postData:{contents:JSON.stringify(b)}}})));
+  assert.deepEqual(post({clave:'mal',accion:'listar',desde:'2027-01-01',hasta:'2027-02-01'}),{ok:false,error:'clave'});
+  assert.deepEqual(post({clave:k,accion:'listar',desde:'2027-01-01',hasta:'2027-02-01'}).eventos.map(e=>e.id),['a']);
+  assert.ok(post({clave:k,accion:'mover',cambios:{a:'2027-01-05',p:'2027-01-05',m:'2027-01-05',zz:'2027-01-05'}}).ok);assert.equal(l[0].moved.getDate(),5);assert.ok(!l[1].moved&&!l[3].moved);
+  assert.equal(post({clave:'mal',accion:'mover',cambios:{a:'2027-01-09'}}).ok,false);assert.equal(l[0].moved.getDate(),5)});

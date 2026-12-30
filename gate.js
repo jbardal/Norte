@@ -19,7 +19,7 @@ function showGate(){
     e.preventDefault();e.stopPropagation();const button=e.currentTarget.querySelector('button');button.disabled=true;$('#gateStatus').textContent='Abriendo…';
     try{
       if(existing)await unlockVault($('#gatepass').value);else await startVault($('#gatepass').value,$('#gateconfirm').value);
-      gate.replaceChildren();gate.hidden=true;showApp(true);render();activity();navigator.storage?.persist?.().catch(()=>{});offerRescue();corosAuto();
+      gate.replaceChildren();gate.hidden=true;showApp(true);render();activity();navigator.storage?.persist?.().catch(()=>{});offerRescue();corosAuto();calAuto();
     }catch(err){$('#gateStatus').textContent=existing?'Contraseña incorrecta o datos dañados. No se ha borrado nada.':(err.message||'No se pudo crear el espacio.');button.disabled=false}
   };
 }

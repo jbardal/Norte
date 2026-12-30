@@ -64,3 +64,9 @@
 - Hoy: foto a sangre, brújula del día (aro = hecho; punta roja = por dónde va el día), hábitos en fichas y próxima fecha.
 - Una tarjeta principal por sección: objetivo en foco y sesión de hoy con la semana del plan.
 - Barra de navegación flotante, carrusel sin huecos, ajustes agrupados y portadas que tiñen la tarjeta del libro que se lee.
+
+## Mover sesiones y Google Calendar (2.1)
+
+- Cualquier día del plan se mueve con un toque; si el destino está ocupado, se intercambian. Se puede deshacer.
+- `calendar.js` habla con un Apps Script del usuario, protegido por una clave de 192 bits que vive en la caja cifrada. El script solo lista y cambia de día eventos de día completo que parecen entrenos; no crea ni borra.
+- Los movimientos sin conexión quedan pendientes y se envían antes de leer. Los días cambiados a mano se respetan mientras su evento no cambie de fecha.

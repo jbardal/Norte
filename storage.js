@@ -10,6 +10,7 @@ function validateNew(x){
   const list=(k,ok)=>{if(x[k]!==undefined&&!(Array.isArray(x[k])&&x[k].every(i=>record(i)&&typeof i.id==='string'&&ok(i))))throw Error('Datos inválidos: '+k)};
   const text=v=>typeof v==='string',optional=(v,ok)=>v===undefined||ok(v),range=(a,b)=>v=>typeof v==='number'&&Number.isFinite(v)&&v>=a&&v<=b;
   if(x.coros!==undefined&&(!record(x.coros)||(x.coros.base!==undefined&&!/^https:\/\/mcp(eu|us)\.coros\.com$/.test(x.coros.base))))throw Error('Conexión inválida');
+  if(x.gcal!==undefined&&!(record(x.gcal)&&optional(x.gcal.key,v=>/^[0-9a-f]{48}$/.test(v))&&optional(x.gcal.url,v=>/^https:\/\/script\.google\.com\/macros\/s\/[\w-]{20,200}\/exec$/.test(v))&&optional(x.gcal.pending,p=>record(p)&&Object.values(p).every(validDate))))throw Error('Calendario inválido');
   list('habitList',i=>text(i.text)&&optional(i.archived,v=>typeof v==='boolean'));
   if(record(x.goals)&&!Object.values(x.goals).every(g=>optional(g.steps,l=>Array.isArray(l)&&l.every(i=>record(i)&&text(i.id)&&text(i.text)&&optional(i.date,v=>v===''||validDate(v))&&optional(i.done,v=>typeof v==='boolean')&&optional(i.auto,v=>record(v)&&TYPES.has(v.type)&&/^\d{4}$/.test(v.year)&&range(0,1e9)(v.value))))))throw Error('Etapas inválidas');
   list('milestones',i=>text(i.title)&&validDate(i.date));
@@ -18,7 +19,7 @@ function validateNew(x){
   if(x.quotes!==undefined&&!(Array.isArray(x.quotes)&&x.quotes.every(text)))throw Error('Citas inválidas');
   if(x.mood!==undefined&&!(record(x.mood)&&Object.entries(x.mood).every(([d,m])=>validDate(d)&&record(m)&&['mood','energy'].every(k=>optional(m[k],range(1,10))))))throw Error('Balance inválido');
   if(!optional(x.savingStart,range(-1e9,1e9)))throw Error('Ahorro inválido');
-  if(x.plan!==undefined&&!(record(x.plan)&&[5,6].includes(x.plan.days)&&range(5,250)(x.plan.km)&&validDate(x.plan.start)&&optional(x.plan.custom,c=>record(c)&&Object.entries(c).every(([d,v])=>validDate(d)&&record(v)&&['easy','hard','long','bike','gym','rest'].includes(v.kind)&&text(v.title)&&optional(v.text,text)&&optional(v.km,range(0,200))&&optional(v.min,range(0,1440))))))throw Error('Plan inválido');
+  if(x.plan!==undefined&&!(record(x.plan)&&[5,6].includes(x.plan.days)&&range(5,250)(x.plan.km)&&validDate(x.plan.start)&&optional(x.plan.custom,c=>record(c)&&Object.entries(c).every(([d,v])=>validDate(d)&&record(v)&&['easy','hard','long','bike','gym','rest'].includes(v.kind)&&text(v.title)&&optional(v.text,text)&&optional(v.km,range(0,200))&&optional(v.min,range(0,1440))&&optional(v.gid,g=>Array.isArray(g)&&g.length<20&&g.every(text))&&optional(v.own,o=>typeof o==='boolean')))))throw Error('Plan inválido');
   list('activities',i=>validDate(i.date)&&SPORT_IDS.includes(i.sport)&&range(0,2000)(i.km)&&range(0,864000)(i.sec)&&optional(i.elev,range(0,20000))&&optional(i.hr,range(30,250))&&optional(i.effort,range(1,10))&&['name','note','source','start'].every(k=>optional(i[k],text)));
 }
 const KEY='norte.v1', VKEY='norte.secure.v1';let s=blankState(),storeOK=true,storageReadError=false,unreadableBackup=null;
@@ -88,7 +89,7 @@ async function changePassword(current,next,repeat){
   });
   queue=job.catch(()=>{});return job;
 }
-async function exportVault(){await queue;return JSON.stringify(await Vault.seal(vaultKey,vaultSalt,{...s,coros:undefined,kind:'backup'}))}
+async function exportVault(){await queue;return JSON.stringify(await Vault.seal(vaultKey,vaultSalt,{...s,coros:undefined,gcal:undefined,kind:'backup'}))}
 
 // Si no se puede guardar, los cambios se apartan cifrados para poder bloquear siempre.
 async function rescueUnsaved(){

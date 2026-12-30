@@ -355,3 +355,8 @@ nav button[aria-current]{color:var(--fiordo);background:var(--fiordo-suave)}
 .sheetlist .session:first-child{border-radius:0}
 .focus,.reading{flex-wrap:wrap}.focus .grow{flex:1 1 130px}.reading>div{flex:1 1 150px}.reading .glow{opacity:.28}
 .seg{overflow-x:auto;scrollbar-width:none}.seg::-webkit-scrollbar{display:none}
+
+/* Mover sesiones y calendario */
+.setup .out{display:inline}.moves{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px;margin:10px 0}
+.moves button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px;min-height:58px;border-radius:16px}.moves b{font-size:16px}.moves b::first-letter{text-transform:uppercase}.moves span{font-size:13px;font-weight:500;color:var(--bruma)}.moves button:disabled{opacity:.4}
+.calline{margin:8px 0 0}.setup{padding-left:22px;margin:14px 0;display:grid;gap:14px}.setup textarea{font:13px/1.4 ui-monospace,monospace;margin:8px 0}
