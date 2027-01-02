@@ -428,7 +428,7 @@ def feel(browser):
     page.wait_for_timeout(500); box = page.locator('.grab h2').bounding_box(); x, y = box['x'] + 20, box['y'] + 10
     page.mouse.move(x, y); page.mouse.down(); page.mouse.move(x, y + 25, steps=3); page.wait_for_timeout(200); page.mouse.up(); page.wait_for_timeout(450); assert page.evaluate("$('#sheet').open&&!$('#sheet').style.transform")
     page.mouse.move(x, y); page.mouse.down(); page.mouse.move(x, y + 220, steps=6); page.mouse.up(); assert not page.evaluate("$('#sheet').open")
-    page.wait_for_timeout(500); assert page.evaluate("document.querySelectorAll('.ghost').length===0&&$('#toast').parentNode===document.body&&!$('#sheet').childNodes.length")
+    wait(page, "document.querySelectorAll('.ghost').length===0"); assert page.evaluate("$('#toast').parentNode===document.body&&!$('#sheet').childNodes.length")
     # La copia que se despide no conserva identidad ni sobrevive al bloqueo
     page.evaluate("sheetGoalView('a')"); page.wait_for_timeout(450); page.evaluate("closeSheet()"); assert page.evaluate("[...document.querySelectorAll('.ghost,.ghost *')].every(x=>!x.id&&!x.dataset.act)")
     page.evaluate("sheetGoalView('a');lockVault()"); page.locator('#gateForm').wait_for(); page.wait_for_timeout(400); assert not page.evaluate("document.body.innerText.includes('QA meta')||!!document.querySelector('.ghost')"), 'restos tras bloquear'
