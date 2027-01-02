@@ -19,7 +19,7 @@ function showGate(){
     e.preventDefault();e.stopPropagation();const form=e.currentTarget,button=form.querySelector('button');if(button.disabled)return;button.disabled=true;button.classList.add('wait');button.setAttribute('aria-busy','true');Feel.calm(form);
     try{
       if(existing)await unlockVault($('#gatepass').value);else await startVault($('#gatepass').value,$('#gateconfirm').value);
-      gate.replaceChildren();gate.hidden=true;showApp(true);render();activity();navigator.storage?.persist?.().catch(()=>{});offerRescue();corosAuto();calAuto();
+      if(startReading())await save();gate.replaceChildren();gate.hidden=true;showApp(true);render();activity();navigator.storage?.persist?.().catch(()=>{});offerRescue();corosAuto();calAuto();
     }catch(err){button.disabled=false;button.classList.remove('wait');button.removeAttribute('aria-busy');$('#gatepass').name='pass';Feel.fail(form,{message:existing?'Contraseña incorrecta o datos dañados. No se ha borrado nada.':(err.message||'No se pudo crear el espacio.'),field:'pass'});$('#gatepass').select()}
   };
 }

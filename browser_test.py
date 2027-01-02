@@ -438,11 +438,37 @@ def feel(browser):
     assert page.evaluate("document.querySelector('nav').getBoundingClientRect().right<=document.querySelector('main').getBoundingClientRect().left+20"); assert errors == [], errors; context.close()
 
 
+def metas(browser):
+    """Gimnasio, páginas, ahorro y pantalla, con el reloj en un domingo por la tarde."""
+    context = browser.new_context(reduced_motion='reduce', viewport=dict(width=390, height=844)); page = context.new_page(); errors = []; page.on('pageerror', lambda e: errors.append(str(e)))
+    page.clock.set_fixed_time('2027-01-10T20:30:00'); enter(page, OLD)
+    page.evaluate("onboarding=true;s.habitList=[{id:'h1',text:'Leer 10 minutos'},{id:'h2',text:'QA otro'}];s.checks['2027-01-09']={h1:true};s.targetsByYear[2027]={gym:150,saving:12000,book:12,quiet:600};s.logs=[{id:'q',type:'quiet',date:'2027-01-02',value:30}];s.activities=[{id:'c1',date:'2027-01-07',sport:'gym',km:0,sec:3000}];save()")
+    lock(page); enter(page, OLD); assert page.evaluate("s.habitList.map(h=>[h.text,!!h.archived]).join()==='Leer 25 páginas,false,Leer 10 minutos,true,QA otro,false' && s.checks['2027-01-09'].h1")
+    # Gimnasio: con y sin abdominales, importado, quitar y deshacer
+    go(page, 'objetivos'); layout(page, 'metas 2027'); expect(page.locator('main')).not_to_contain_text('Tiempo sin pantallas')
+    page.locator('[data-act=gymDay][data-id="2027-01-04"]').click(); layout(page, 'abdominales'); page.locator('[data-abs="1"]').click(); wait(page, "total('gym','2027')===1.8 && storeOK")
+    page.locator('[data-act=gymDay][data-id="2027-01-05"]').click(); page.locator('[data-abs="0"]').click(); wait(page, "Math.abs(total('gym','2027')-2.6)<1e-9")
+    page.locator('[data-act=gymDay][data-id="2027-01-07"]').click(); page.locator('[data-abs="1"]').click(); wait(page, "Math.abs(total('gym','2027')-2.8)<1e-9"); expect(page.locator('main')).to_contain_text('3 días en enero')
+    page.locator('[data-act=gymDay][data-id="2027-01-05"]').click(); page.locator('[data-act=gymClear]').click(); wait(page, "total('gym','2027')===2"); page.locator('#toast [data-act=undo]').click(); wait(page, "Math.abs(total('gym','2027')-2.8)<1e-9")
+    page.locator('[aria-label="Semana anterior"]').click(); expect(page.locator('[data-act=gymDay][data-id="2027-01-03"]')).to_be_visible()
+    # Páginas: se marca en Objetivos y queda marcado en Hoy
+    page.locator('.readline').click(); expect(page.locator('main')).to_contain_text('25 páginas en 2027'); go(page, 'hoy'); expect(page.locator('label.check', has_text='Leer 25 páginas').locator('input')).to_be_checked()
+    page.evaluate("sheetHabits()"); page.locator('.habitform input').first.fill('Leer 30 páginas'); page.locator('.habitform button').first.click(); wait(page, "readHabit().text==='Leer 30 páginas' && Metas.reading(s.habitList,s.checks,day()).year===25"); page.evaluate("closeSheet()")
+    # Ahorro desde la propia meta
+    go(page, 'objetivos'); page.locator('main [data-act=money]').click(); page.locator('#mvalue').fill('350,50'); page.locator('#moneyform button.primary').click(); expect(page.locator('main')).to_contain_text('En enero llevas 350,5 €')
+    # Pantalla: aviso en Hoy el domingo, consejos solo si se pasa
+    go(page, 'hoy'); page.locator('main [data-act=screen]').click(); layout(page, 'pantalla'); page.locator('#sh').fill('4'); page.locator('#sm').fill('75'); page.locator('#screenform button.primary').click(); expect(page.locator('#sm')).to_have_attribute('aria-invalid', 'true')
+    page.locator('#sm').fill('35'); page.locator('#screenform button.primary').click(); expect(page.locator('#sheet')).to_contain_text('35 min por encima de tus 4 horas'); expect(page.locator('#sheet')).to_contain_text('Para bajar esta semana'); layout(page, 'consejos'); page.evaluate("closeSheet()"); expect(page.locator('main [data-act=screen]')).to_have_count(0)
+    go(page, 'objetivos'); page.locator('main [data-act=screen]').click(); page.locator('#sh').fill('3'); page.locator('#sm').fill(''); page.locator('#screenform button.primary').click(); expect(page.locator('#sheet')).to_contain_text('Dentro de tu objetivo'); expect(page.locator('#sheet')).not_to_contain_text('Para bajar'); assert page.evaluate("s.logs.filter(l=>l.type==='phone').length===1 && s.logs.some(l=>l.type==='quiet') && s.targetsByYear[2027].quiet===600")
+    assert errors == [], errors; context.close()
+
+
 with sync_playwright() as p:
     for name in sys.argv[1:] or ('chromium', 'webkit'):
         browser = getattr(p, name).launch(executable_path=os.environ.get('NORTE_CHROME') if name == 'chromium' else None)
         for width, scheme in ((320, 'light'), (390, 'dark'), (430, 'light')):
             print(name, width, scheme, flush=True); journey(browser, width, scheme)
+        print(name, 'metas', flush=True); metas(browser)
         print(name, 'feel', flush=True); feel(browser)
         print(name, 'training', flush=True); training(browser)
         print(name, 'crecer', flush=True); grow(browser)

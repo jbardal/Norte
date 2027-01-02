@@ -225,7 +225,7 @@ button.hero:active{transform:none}
 .rumbo .title{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;align-items:baseline}.rumbo .title .num{font-weight:500}
 .track{position:relative;height:8px;border-radius:4px;background:var(--relleno2);margin:20px 0 12px}
 .track>i{position:absolute;inset:0 auto 0 0;border-radius:4px;background:var(--fiordo);min-width:0}
-.track>b{position:absolute;top:-12px;width:0;height:0;margin-left:-6px;border:6px solid transparent;border-top:10px solid var(--norte);border-bottom:0}
+.track>b{position:absolute;top:-12px;width:0;height:0;transform:translateX(-6px);border:6px solid transparent;border-top:10px solid var(--norte);border-bottom:0}
 .track>b::after{content:'';position:absolute;left:-1px;top:-3px;width:2px;height:13px;background:var(--norte)}
 .facts{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:18px 0 0}
 .facts dt{font-size:var(--t5);color:var(--bruma)}
@@ -324,6 +324,25 @@ summary::-webkit-details-marker{display:none}
 .try{margin:20px 0}.tip .primary{width:100%}.talk .big{margin:12px 0}
 .viewfinder{position:relative;aspect-ratio:4/3;border-radius:var(--r3);overflow:hidden;background:#08111a}
 .viewfinder video{width:100%;height:100%;object-fit:cover;display:block}.viewfinder i{position:absolute;inset:24% 9%;border:2.5px solid #fff;border-radius:var(--r2);box-shadow:0 0 0 999px #08111a73}
+
+/* ───────── Metas que se apuntan ───────── */
+
+.track.over>i{background:var(--s2)}
+.rowact{display:inline-flex;align-items:center;padding:6px 0 0!important}
+.gymweek{margin:6px 0 10px}.gymweek>p{display:flex;align-items:center}.gymweek>p>span{flex:1}
+.gymweek>div{display:grid;grid-template-columns:repeat(7,1fr);margin:0 -16px}
+.gymweek>p>.icon{width:44px;min-height:44px;opacity:.8}.gymweek>p>.icon:last-child{margin-right:-12px}.gymweek>p>.icon:disabled{opacity:.2}
+.gymweek>div button{background:none!important;padding:0;min-width:0;min-height:60px;display:grid;justify-items:center;align-content:center;gap:5px;border-radius:var(--r1)}
+.gymweek>div span{font-size:var(--t6);font-weight:540;color:var(--bruma)}
+.gymweek i{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--relleno);font:600 var(--t6) var(--texto);font-variant-numeric:tabular-nums}
+.gymweek i svg{width:18px;height:18px;stroke-width:2.6}
+.gymweek .now span{color:var(--tinta);font-weight:700}.gymweek .now i{box-shadow:0 0 0 1.5px var(--fiordo)}
+.gymweek .full i{background:var(--fiordo);color:var(--sobre)}
+.gymweek .part i{background:linear-gradient(0deg,var(--fiordo-suave) 80%,var(--relleno2) 0);color:var(--fiordo)}
+.gymweek .ask i{background:none;color:var(--fiordo);box-shadow:inset 0 0 0 1.75px var(--fiordo)}
+.choice{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}.choice button{display:grid;gap:3px;padding:20px 12px;border-radius:var(--r3);background:var(--placa);box-shadow:var(--e1)}
+.choice b{font:720 var(--t2)/1.1 var(--titulo)}.choice span{font-size:var(--t5);font-weight:500;color:var(--bruma)}.choice [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--fiordo)}
+.readline{min-height:52px;padding:8px 0 4px}
 
 /* ───────── Ajustes ───────── */
 .settings{display:grid;gap:12px}.settings .block{margin:0;padding:22px 20px}.settings h2{font:620 var(--t3)/1.3 var(--texto);letter-spacing:-.011em}

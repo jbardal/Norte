@@ -14,9 +14,9 @@ const ICON={hoy:svg('<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5
 const TABS=[['hoy','Hoy'],['objetivos','Objetivos'],['entreno','Entreno'],['crecer','Crecer'],['diario','Diario']];
 
 // Indicadores: [nombre, unidad, se muestra como media]
-const M={km:['Carrera','km'],gym:['Gimnasio','sesiones'],saving:['Ahorro','€'],book:['Lectura','libros'],english:['Inglés','min'],speech:['Oratoria','min'],ia:['Formación en IA','min'],quiet:['Tiempo sin pantallas','min'],sleep:['Sueño','h',true],phone:['Uso del móvil','min',true]};
-// Inglés y oratoria se trabajan con consejos: sus registros antiguos se conservan, pero ya no se piden.
-const RETIRED=new Set(['english','speech']),VISIBLE=Object.keys(M).filter(k=>!RETIRED.has(k)),LOGGABLE=VISIBLE.filter(k=>k!=='book');
+const M={km:['Carrera','km'],gym:['Gimnasio','sesiones'],saving:['Ahorro','€'],book:['Lectura','libros'],english:['Inglés','min'],speech:['Oratoria','min'],ia:['Formación en IA','min'],quiet:['Tiempo sin pantallas','min'],sleep:['Sueño','h',true],phone:['Tiempo de pantalla','min',true]};
+// Inglés y oratoria se trabajan con consejos, y «sin pantallas» pasó a ser la media de pantalla: lo antiguo se conserva, pero ya no se pide.
+const RETIRED=new Set(['english','speech','quiet']),VISIBLE=Object.keys(M).filter(k=>!RETIRED.has(k)),LOGGABLE=VISIBLE.filter(k=>k!=='book');
 const YEARLY=VISIBLE.filter(k=>!M[k][2]);
 const CATEGORIES=['Movimiento','Hábitos','Finanzas','Aprendizaje','Crecimiento','Nutrición','Descanso','Experiencias','Otros'];
 // Plantillas: clave, categoría, título, orientación, indicador vinculado
@@ -26,7 +26,7 @@ const goalData=k=>{const t=templateOf(k),g=s.goals[k]||{};return {key:k,title:g.
 const goalList=()=>Object.keys(s.goals).map(goalData);
 
 let tab='hoy',metricShown='km',yearShown=String(new Date().getFullYear()),targetYear=yearShown,diaryView='diario',onboarding=false;
-function resetViews(){Look.area('');weekBack=0;factor='';raceFind=false;findKm=findWhere=findMonth='';splitGoal='sec';splitMode='igual';tab='hoy';diaryView='diario';trainView='panel';moreRuns=6;growView='libros';simMonthly=null;coverDraft=null;clearInterval(talkTimer);onboarding=false;$('#view').replaceChildren();closeSheet();$('#importFile').value='';$('#trainingFile').value='';hideToast();$('#toast').replaceChildren();Feel.clear();undo=null}
+function resetViews(){Look.area('');weekBack=0;factor='';raceFind=false;findKm=findWhere=findMonth='';splitGoal='sec';splitMode='igual';gymBack=0;tab='hoy';diaryView='diario';trainView='panel';moreRuns=6;growView='libros';simMonthly=null;coverDraft=null;clearInterval(talkTimer);onboarding=false;$('#view').replaceChildren();closeSheet();$('#importFile').value='';$('#trainingFile').value='';hideToast();$('#toast').replaceChildren();Feel.clear();undo=null}
 function showApp(on){for(const q of ['main','nav','#fab'])$(q).hidden=!on}
 
 const runs=()=>[...s.activities.filter(a=>a.sport==='run'),...s.logs.filter(l=>l.type==='km').map(l=>({id:l.id,date:l.date,km:l.value,sec:0,sport:'run',log:true}))];
@@ -35,25 +35,27 @@ function series(type){
   if(type==='km')return runs().map(r=>({id:r.id,date:r.date,value:r.km}));
   const logs=s.logs.filter(l=>l.type===type);
   if(type==='book')return [...logs,...s.books.filter(b=>b.status==='leido'&&(b.end||b.year)).map(b=>({id:b.id,date:b.end||b.year+'-01-01',value:1}))];
-  return type==='gym'?[...logs,...s.activities.filter(a=>a.sport==='gym').map(a=>({id:a.id,date:a.date,value:1}))]:logs;
+  return type==='gym'?Metas.gym(logs,s.activities.filter(a=>a.sport==='gym')):logs;
 }
 const inYear=(type,y)=>series(type).filter(x=>x.date.startsWith(y)&&x.date<=day());
 const total=(type,y)=>{const l=inYear(type,y),t=l.reduce((a,x)=>a+x.value,0);return M[type][2]?(l.length?t/l.length:null):t};
 const targetsFor=y=>Object.fromEntries(Object.entries(s.targetsByYear[y]||{}).filter(([k])=>!RETIRED.has(k)));
 
 // «0,2 libros por semana» no dice nada: mejor «uno cada 5 semanas»
-const pace=(x,unit)=>['libros','sesiones'].includes(unit)&&x>0&&x<.8?`${unit==='libros'?'uno':'una'} cada ${plural(Math.round(1/x),'semana','semanas')}`:`${fmt(x)} ${unit} por semana`;
+const amount=(x,unit)=>`${fmt(x,x>=10&&unit!=='km'?0:1)}\u00a0${unit}`;
+const pace=(x,unit)=>['libros','sesiones'].includes(unit)&&x>0&&x<.8?`${unit==='libros'?'uno':'una'} cada ${plural(Math.round(1/x),'semana','semanas')}`:`${amount(x,unit)} por semana`;
 function rumbo(type,y,title=true){
   const target=targetsFor(y)[type],[label,unit]=M[type],done=total(type,y),p=Training.yearProgress(done,target,y,day());
   let text;
   if(p.state==='future')text=`Empieza ${p.starts===1?'mañana':`en ${p.starts} días`}. Serán ${pace(target/(365.25/7),unit)}.`;
   else if(done>=target)text='<span class="ok">Meta conseguida.</span>';
   else if(p.state==='closed')text=`El año terminó con el ${fmt(p.percent,0)} % de la meta.`;
-  else if(p.weekly>2*target/(365.25/7))text=`Faltan ${fmt(target-done)} ${unit} y queda poco año. Puedes ajustar la meta o darla por cerrada.`;
-  else text=(p.delta>=0?`<span class="ok">${fmt(p.delta)} ${unit} por delante</span> de tu ritmo.`:`${fmt(-p.delta)} ${unit} por detrás de tu ritmo.`)+` Necesitas ${pace(p.weekly,unit)}.`;
+  else if(p.weekly>2*target/(365.25/7))text=`Faltan ${amount(target-done,unit)} y queda poco año. Puedes ajustar la meta o darla por cerrada.`;
+  else text=(Math.abs(p.delta)<Math.max(target/(365.25/7),unit==='libros'?1:0)?'<span class="ok">Vas al día.</span>':p.delta>0?`<span class="ok">${amount(p.delta,unit)} por delante</span> de tu ritmo.`:`${amount(-p.delta,unit)} por detrás de tu ritmo.`)+` ${type==='gym'||type==='saving'?'':`Necesitas ${pace(p.weekly,unit)}.`}`;
+  const live=title&&p.state==='active'&&y===day().slice(0,4),more=!live?'':type==='gym'?gymStrip()+`<p class="soft">${gymText()}</p>`:type==='book'?readBlock():type==='saving'?savingBlock(target):type==='ia'?rowAction('log','Apuntar minutos','data-type="ia"'):'';
   return `<div class="rumbo">${title?`<div class="title"><h3>${label}</h3><span class="num soft">${p.state==='future'?'':fmt(done)+' de '}${fmt(target)} ${unit}</span></div>`:''}
   <div class="track" role="img" aria-label="${label}: ${fmt(done)} de ${fmt(target)} ${unit}${p.state==='active'?`; hoy tocaría ir por ${fmt(p.expected)}`:''}"><i style="width:${Math.min(100,done/target*100)}%"></i>${p.state==='active'?`<b style="left:${p.marker}%"></b>`:''}</div>
-  <p class="soft">${text}</p></div>`;
+  <p class="soft">${text}</p>${more}</div>`;
 }
 let moreRuns=6;
 // Cierre del día: dos deslizadores que se guardan al soltarlos
@@ -96,7 +98,7 @@ function viewToday(){
   ${backupDue()?`<div class="note warn"><h3>Guarda una copia de tus datos</h3><p class="soft">${s.lastExport?`La última es del ${showDate(s.lastExport)}.`:'Aún no tienes ninguna.'} Si borras la app o el navegador, se pierde todo.</p><button class="plain" data-act="export">Exportar copia cifrada</button></div>`:''}
   <section class="block"><div class="head"><h2>Hábitos</h2>${habits.length?`<button class="plain" data-act="habits">Editar</button>`:''}</div>${habits.length?`<ul class="tiles2">${habits.map(habitTile).join('')}</ul>`:empty(ICON.crecer,'Empieza por uno','Un hábito tan pequeño que no puedas decir que no. Mañana verás aquí tu primera marca.','<button class="primary" data-act="habits">Añadir un hábito</button>')}</section>
   <section class="block"><div class="head"><h2>Tareas</h2></div><div class="sheetlist">${tasks.length||late.length?`<ul class="list">${late.map(x=>box(x,x.date)).join('')}${tasks.map(x=>box(x,t)).join('')}</ul>`:''}<form id="addtask" class="inline"><input name="text" aria-label="Nueva tarea para hoy" placeholder="Nueva tarea para hoy" required maxlength="160"><button class="icon" aria-label="Añadir tarea">${ICON.plus}</button></form></div></section>
-  ${new Date().getHours()>=19||s.mood[t]?moodCard(t):''}
+  ${screenCard()}${new Date().getHours()>=19||s.mood[t]?moodCard(t):''}
   <div class="duo">${next?`<button class="tilebox" data-tab="objetivos"><span class="soft">Próxima fecha</span><b class="big">${n?fmt(n):'Hoy'}${n?` <small>${n===1?'día':'días'}</small>`:''}</b><span>${esc(next.title)}</span></button>`:''}${tipTile()}</div>`}
 
 function viewGoals(){
@@ -104,7 +106,7 @@ function viewGoals(){
   const soon=g=>goalSteps(g).next?.date||'9',lead=goals.filter(g=>g.status==='En curso').sort((a,b)=>soon(a).localeCompare(soon(b)))[0],groups=CATEGORIES.map(c=>[c,goals.filter(g=>g!==lead&&(CATEGORIES.includes(g.category)?g.category:'Otros')===c)]).filter(([,l])=>l.length);
   return heading('Objetivos',goals.length?plural(goals.filter(g=>g.status==='En curso').length,'objetivo en curso','objetivos en curso'):'',goals.length?`<button data-act="newGoal">Añadir</button>`:'')+
   (goals.length?(lead?goalLead(lead):'')+groups.map(([c,l])=>`<section class="weekgroup"><h3>${c}</h3><ul class="list sheetlist">${l.map(goalRow).join('')}</ul></section>`).join(''):empty(ICON.objetivos,'¿Qué quieres conseguir?','Escribe un objetivo y divídelo en etapas. Lo siguiente que toca estará siempre a la vista.','<button class="primary" data-act="newGoal">Añadir un objetivo</button>'))+
-  `<section class="block"><div class="head"><h2>Metas de ${y}</h2><span><button class="plain" data-tab="progreso">Historial</button>&emsp;<button class="plain" data-act="targets">Editar</button></span></div>${active.length?`<div class="sheetlist">${active.map(k=>rumbo(k,y)).join('')}</div>`:'<p class="soft">Pon una cifra anual a lo que quieras medir, por ejemplo kilómetros o libros.</p>'}</section>
+  `<section class="block"><div class="head"><h2>Metas de ${y}</h2><span><button class="plain" data-tab="progreso">Historial</button>&emsp;<button class="plain" data-act="targets">Editar</button></span></div>${active.length?`<div class="sheetlist">${active.map(k=>rumbo(k,y)).join('')}${y===day().slice(0,4)&&y>='2027'?screenRow():''}</div>`:'<p class="soft">Pon una cifra anual a lo que quieras medir, por ejemplo kilómetros o libros.</p>'}</section>
   <section class="block"><div class="head"><h2>Fechas</h2><button class="plain" data-act="milestone">Añadir</button></div>${dates.length?`<ul class="list sheetlist">${dates.map(m=>`<li class="line"><label class="line check grow"><input type="checkbox" data-close="${esc(m.id)}" ${s.closed[m.id]?'checked':''}><i></i><span class="grow"><span>${esc(m.title)}</span><br><span class="soft">${showDate(m.date)}, ${inDays(m.date)}</span></span></label>${discard('milestones',m.id,m.title)}</li>`).join('')}</ul>`:'<p class="soft">Apunta carreras, entregas o viajes con fecha.</p>'}</section>`}
 
 const SPORTS={run:'Carrera',ride:'Bicicleta',swim:'Natación',gym:'Gimnasio',hike:'Caminata',other:'Otro'};
@@ -151,7 +153,7 @@ function races(list,t){const l=s.races.slice().sort((a,b)=>(a.date||'9').localeC
   const past=l.filter(r=>r.result||r.date&&r.date<t);l.splice(0,l.length,...l.filter(r=>!past.includes(r)));const known=[...list,...s.races.filter(r=>r.result&&r.date).map(r=>({km:r.km,sec:r.result,date:r.date}))];
   return `<section class="block"><div class="head"><h2>Carreras que preparas</h2>${l.length?'<button class="plain" data-act="race">Añadir</button>':''}</div>${l.length?`<ul class="list sheetlist">${l.map(r=>`<li><div class="line"><button class="line grow" data-act="raceView" data-id="${esc(r.id)}"><span class="grow"><h3>${esc(r.name)} ${statusTag(r)}</h3><span class="soft">${r.date?`${showDate(r.date)}, ${inDays(r.date)}`:'Sin fecha'}. ${fmt(r.km,2)} km</span></span></button>${discard('races',r.id,r.name)}</div>${raceFacts(r,Training.predict(known,r.km,t))}</li>`).join('')}</ul><p class="soft" style="margin-top:12px">Las marcas son estimaciones con la fórmula de Riegel. No tienen en cuenta desnivel, calor ni fatiga.</p>`:empty(ICON.objetivos,'Ponte un dorsal delante','Con la fecha y tu tiempo objetivo verás cuánto te falta, los pasos por kilómetro y qué preparar.','<button class="primary" data-act="race">Añadir una carrera</button>')}${past.length?`<details class="more"><summary>Carreras terminadas</summary><ul class="list">${past.reverse().map(r=>`<li class="line"><button class="line grow" data-act="race" data-id="${esc(r.id)}"><span class="grow"><h3>${esc(r.name)}</h3><span class="soft">${r.date?showDate(r.date):''}${r.result?`, ${Training.fmtPace(r.result/r.km)}`:'. Toca para apuntar tu tiempo'}</span></span><span class="num">${r.result?Training.fmtTime(r.result):''}</span></button></li>`).join('')}</ul></details>`:''}</section>`}
 
-const PAIRS=[['sleep','km'],['sleep','phone'],['phone','book'],['quiet','sleep']];
+const PAIRS=[['sleep','km'],['sleep','phone'],['phone','book']];
 function viewProgress(){
   const type=metricShown,[label,unit,avg]=M[type],list=inYear(type,yearShown),value=total(type,yearShown),years=[...new Set([String(new Date().getFullYear()),yearShown,...Object.keys(M).flatMap(k=>series(k).map(x=>x.date.slice(0,4)))])].sort().reverse();
   const months=Array.from({length:12},(_,i)=>{const l=list.filter(x=>Number(x.date.slice(5,7))===i+1),t=l.reduce((a,x)=>a+x.value,0);return avg?(l.length?t/l.length:0):t}),max=Math.max(1e-9,...months),now=yearShown===day().slice(0,4)?Number(day().slice(5,7))-1:-1;
@@ -181,7 +183,7 @@ function viewSettings(){return heading('Ajustes','',`<button data-tab="hoy">List
   <section class="block"><h2>COROS</h2>${s.coros?.access?`<p class="soft" style="margin-top:6px">Conectado. Tienes ${plural(s.activities.filter(a=>a.source==='coros').length,'entrenamiento','entrenamientos')}, ${plural(s.logs.filter(l=>/^coros/.test(l.id)).length,'noche','noches')} y ${plural(Object.keys(s.coros.days||{}).length,'día','días')} con medidas. Se actualiza al abrir NORTE si ha pasado más de una hora.</p><div class="actions"><button data-act="corosReport">Informe técnico</button><button class="danger" data-act="corosOff">Desconectar</button></div>`:`<p class="soft" style="margin-top:6px">Recibe tus entrenamientos, sueño y recuperación sin importar archivos.</p><div class="actions"><button data-act="corosInfo">Conectar COROS</button></div>`}</section>
   <section class="block"><h2>Google Calendar</h2><p class="soft" style="margin-top:6px">${s.gcal?.url?`Conectado${s.gcal.count!==undefined?`, con ${plural(s.gcal.count,'entreno','entrenos')}`:''}. Se actualiza al abrir NORTE, y lo que muevas aquí cambia también allí.`:'Trae los entrenos que tengas en tu calendario y muévelos desde aquí.'}</p><div class="actions">${s.gcal?.url?'<button data-act="calSync">Actualizar</button><button class="danger" data-act="calOff">Desconectar</button>':'<button data-act="calSetup">Conectar</button>'}</div></section>
   <section class="block"><h2>Avisos en el calendario</h2><p class="soft" style="margin-top:6px">Descarga dos avisos que se repiten y ábrelos con Calendario.</p><form id="reminderform"><div class="two"><div><label for="dailytime">Cada día</label><input id="dailytime" name="dailytime" type="time" value="20:00" required></div><div><label for="monthlytime">Día 1 de cada mes</label><input id="monthlytime" name="monthlytime" type="time" value="19:00" required></div></div><p class="error" role="status"></p><button>Descargar avisos</button></form></section>
-  </div><p class="soft" style="margin-top:36px">NORTE 2.2. Sin rastreadores ni servidores propios. Solo se conecta con COROS y con tu script de Google si tú los activas, y con Open Library al buscar un libro. Fotos de dominio público o CC0 de Wikimedia Commons, la mayoría de parques nacionales de Estados Unidos. Letra Alegreya, de Huerta Tipográfica, con licencia OFL.</p>`}
+  </div><p class="soft" style="margin-top:36px">NORTE 2.3. Sin rastreadores ni servidores propios. Solo se conecta con COROS y con tu script de Google si tú los activas, y con Open Library al buscar un libro. Fotos de dominio público o CC0 de Wikimedia Commons, la mayoría de parques nacionales de Estados Unidos. Letra Alegreya, de Huerta Tipográfica, con licencia OFL.</p>`}
 function backupDue(){if(!s.logs.length&&!s.journal.length&&!s.activities.length&&!Object.keys(s.goals).length)return false;return !s.lastExport||daysTo(s.lastExport)<-30}
 
 const VIEWS={hoy:viewToday,objetivos:viewGoals,entreno:viewTraining,progreso:viewProgress,crecer:viewGrow,diario:viewDiary,ajustes:viewSettings};
@@ -203,10 +205,11 @@ function openSheet(title,body){const d=$('#sheet');if(d.contains($('#toast')))do
 function closeSheet(){const d=$('#sheet'),t=$('#toast');if(d.contains(t)){const on=t.style.display==='flex';document.body.append(t);if(on)try{t.showPopover?.()}catch{}}if(d.open){Feel.leave(d);d.close()}d.style.transform='';d.replaceChildren()}
 const errorLine='<p class="error" role="status"></p>';
 function sheetLog(type=metricShown){
+  if(type==='gym')return sheetGym();if(type==='phone'){if(screenData().open)return sheetScreen();type='km'}
   if(!LOGGABLE.includes(type))type='km';
   const run=type==='km',[,unit,avg]=M[type];
-  openSheet('Registrar',`<form id="logform"><label for="logtype" style="margin-top:0">Qué</label><select id="logtype" name="type">${options(LOGGABLE.map(k=>[k,M[k][0]]),type)}</select>
-  <div class="two"><div><label for="logvalue">${run?'Distancia (km)':avg?`Total del día (${unit})`:`Cantidad (${unit})`}</label><input id="logvalue" name="value" inputmode="decimal" autocomplete="off" required value="${type==='gym'?'1':''}"></div><div><label for="logdate">Fecha</label><input id="logdate" name="date" type="date" max="${day()}" value="${day()}" required></div></div>
+  openSheet('Registrar',`<form id="logform"><label for="logtype" style="margin-top:0">Qué</label><select id="logtype" name="type">${options(LOGGABLE.filter(k=>k!=='phone'||screenData().open).map(k=>[k,M[k][0]]),type)}</select>
+  <div class="two"><div><label for="logvalue">${run?'Distancia (km)':avg?`Total del día (${unit})`:`Cantidad (${unit})`}</label><input id="logvalue" name="value" inputmode="decimal" autocomplete="off" required></div><div><label for="logdate">Fecha</label><input id="logdate" name="date" type="date" max="${day()}" value="${day()}" required></div></div>
   ${run?`<div class="two"><div><label for="logtime">Tiempo (opcional)</label><input id="logtime" name="time" inputmode="text" autocomplete="off" placeholder="45:30"></div><div><label for="logeffort">Esfuerzo</label><select id="logeffort" name="effort"><option value="">Sin indicar</option>${options([[2,'Muy suave'],[4,'Suave'],[6,'Medio'],[8,'Duro'],[10,'Máximo']])}</select></div></div>`:''}${errorLine}<button class="primary">Guardar</button></form>`)}
 function sheetGoal(key){
   const g=key?goalData(key):{title:'',desc:'',next:'',baseline:'',status:'En curso',category:'Otros',metric:''},hint=key&&templateOf(key)?.[3];

@@ -75,3 +75,6 @@
 - `app.css` consolidado con variables: 6 tamaños de letra, espacio en múltiplos de 4, 4 radios y 2 niveles de profundidad. Contraste mínimo 4,5 en los ocho temas.
 - `feel.js`: movimiento y estados (selector deslizante, aro del día, hoja que se arrastra, errores en el campo, espera en el botón, estados vacíos).
 - El aviso se muestra dentro de la hoja abierta; antes quedaba tapado.
+
+## Metas que se apuntan (2.3)
+- Gimnasio por días con abdominales (1) o sin ellos (0,8); los entrenos importados preguntan. Páginas a partir del hábito «Leer N páginas». Ahorro desde su meta. Media semanal de pantalla, de 3 a 4 horas, desde el 10 de enero de 2027.

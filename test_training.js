@@ -193,3 +193,17 @@ test('script de Google: solo toca entrenos y exige la clave',()=>{
   assert.deepEqual(post({clave:k,accion:'listar',desde:'2027-01-01',hasta:'2027-02-01'}).eventos.map(e=>e.id),['a']);
   assert.ok(post({clave:k,accion:'mover',cambios:{a:'2027-01-05',p:'2027-01-05',m:'2027-01-05',zz:'2027-01-05'}}).ok);assert.equal(l[0].moved.getDate(),5);assert.ok(!l[1].moved&&!l[3].moved);
   assert.equal(post({clave:'mal',accion:'mover',cambios:{a:'2027-01-09'}}).ok,false);assert.equal(l[0].moved.getDate(),5)});
+test('metas: gimnasio, lectura, pantalla y ahorro',()=>{
+  const M=require('./metas.js');
+  const g=M.gym([{id:'a',date:'2027-01-04',value:1,abs:true},{id:'b',date:'2027-01-05',value:.8,abs:false}],[{id:'x',date:'2027-01-04'},{id:'y',date:'2027-01-06'},{id:'z',date:'2027-01-06'},{id:'w',date:'2026-12-20'}]);
+  assert.deepEqual(g.map(x=>[x.date,x.value,!!x.ask]),[['2027-01-04',1,false],['2027-01-05',.8,false],['2027-01-06',.8,true],['2026-12-20',1,false]]);
+  assert.deepEqual(M.gymMonth(g,'2027-01'),{days:3,value:2.6,low:12,high:16,left:9});
+  assert.deepEqual(['Leer 25 páginas','Leer 10 minutos','30 pag'].map(M.pagesOf),[25,0,30]);
+  const r=M.reading([{id:'a',text:'Leer 25 páginas'},{id:'v',text:'Leer 20 páginas',archived:true},{id:'m',text:'Leer 10 minutos'}],{'2026-12-31':{v:true},'2027-01-01':{a:true,m:true},'2027-01-02':{m:true}},'2027-01-02');
+  assert.deepEqual(r,{year:25,month:25,days:1,streak:2,today:0});
+  assert.deepEqual(['2027-01-09','2027-01-10','2027-01-11','2027-01-16','2027-01-17'].map(M.sunday),['2027-01-03','2027-01-10','2027-01-10','2027-01-10','2027-01-17']);
+  const at=(d,l=[])=>{const x=M.screen(l,d);return [x.open,x.ask]},w=[{date:'2027-01-10',value:250,week:true}];
+  assert.deepEqual([at('2027-01-09'),at('2027-01-10'),at('2027-01-13'),at('2027-01-14'),at('2027-01-10',w),at('2027-01-17',w)],[[false,false],[true,true],[true,true],[true,false],[true,false],[true,true]]);
+  assert.deepEqual([179,180,240,241].map(M.level),['under','in','in','over']);
+  assert.deepEqual(M.saving([{date:'2027-01-05',value:1500},{date:'2027-02-03',value:200}],12000,'2027-02-10'),{month:200,need:10500/11});
+});
